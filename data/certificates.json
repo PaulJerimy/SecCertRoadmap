@@ -290,12 +290,12 @@
   },
   {
     "adjacentCategory": [],
-    "content": "CCD",
+    "content": "CCDL2",
     "href": "https://cyberdefenders.org/blue-team-training/courses/certified-cyberdefender-certification/",
     "mainCategory": "blueops",
     "skillLevel": 6,
     "subCategory": null,
-    "tooltiptext": "Certified CyberDefender\\n    $800 course\\n    2 exam attempt included"
+    "tooltiptext": "Certified CyberDefender Level 2\\n    $849 course"
   },
   {
     "adjacentCategory": [],
@@ -1186,6 +1186,15 @@
     "skillLevel": 12,
     "subCategory": null,
     "tooltiptext": "GIAC Certified Detection Analyst\\n        $979 exam\\n        SANS course recommended"
+  },
+  {
+    "adjacentCategory": [],
+    "content": "CCDL1",
+    "href": "https://cyberdefenders.org/certifications/certified-cyberdefender-level1/",
+    "mainCategory": "blueops",
+    "skillLevel": 12,
+    "subCategory": null,
+    "tooltiptext": "Certified CyberDefender Level 1\\n    $350 course"
   },
   {
     "adjacentCategory": [],
