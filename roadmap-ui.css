@@ -1,0 +1,42 @@
+/* Site-wide roadmap UI controls adapted for local use; no WordPress or analytics dependencies. */
+#interactive #pj-roadmap-theme,#interactive #pb-theme,#personal-roadmap #pj-roadmap-theme{display:inline-flex!important;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;padding:0!important;font-size:0!important;line-height:1;border:1px solid #8197a9!important;border-radius:7px;background:#fff!important;color:#16364c!important;cursor:pointer}
+#interactive #pj-roadmap-theme::before,#interactive #pb-theme::before,#personal-roadmap #pj-roadmap-theme::before{content:'☾';font-size:24px;line-height:1}
+#interactive #pj-roadmap-theme[aria-pressed=true]::before,#interactive #pb-theme[aria-pressed=true]::before,#personal-roadmap #pj-roadmap-theme[aria-pressed=true]::before{content:'☀';font-size:22px}
+#pj-roadmap-theme:focus-visible,#pb-theme:focus-visible{outline:3px solid #e4b54c!important;outline-offset:3px}
+body.pj-roadmap-dark{color-scheme:dark;background:#101c2a!important;color:#f3f6fa!important}
+body.pj-roadmap-dark :is(#interactive,#personal-roadmap){color-scheme:dark;background:#101c2a!important;color:#f3f6fa!important}
+body.pj-roadmap-dark #interactive :is(.scr-heading,.scr-map-scroll,.scr-map,.certbg,#scr-domain-view,#scr-domain-controls,.scr-domain-rank-number,.scr-domain-tier){background-color:#101c2a!important;color:#f3f6fa!important}
+body.pj-roadmap-dark #interactive .scr-map-scroll::after{background:#101c2a!important}
+body.pj-roadmap-dark #interactive :is(.domaintitle,.compact-rank,.compact-tier,.compact-sub-title,.key,#pb-heading,#scr-domain-count){color:#e1edf9!important;filter:none!important}
+body.pj-roadmap-dark #interactive :is(#scr-toolbar,#pb-inventory,#roadmap-help .pj-scr-howto,.scr-filter-menu,dialog),body.pj-roadmap-dark #personal-roadmap :is(.pr-inventory,.pr-scroll,.pr-empty,.pr-help,.pr-summary,.pr-card-wrap,.pr-tile-name,.pr-share-surface){background-color:#1b2c3e!important;color:#f3f6fa!important;border-color:#526b82!important}
+body.pj-roadmap-dark #personal-roadmap .pr-scroll{background-image:none!important}
+body.pj-roadmap-dark #personal-roadmap.pr-view.pr-no-background .pr-share-surface{background:transparent!important}
+body.pj-roadmap-dark #interactive :is(#scr-toolbar button,#scr-toolbar select,#scr-toolbar input,#scr-toolbar a,#roadmap-help summary,#scr-domain-controls select,#pb-inventory input,.pb-inventory-sort button,dialog input,dialog select,dialog textarea),body.pj-roadmap-dark #personal-roadmap :is(button:not(.pr-inventory-item):not(.pr-card),select,input,a,summary){background:#233b52!important;color:#f3f6fa!important;border-color:#688098!important}
+body.pj-roadmap-dark #interactive :is(#scr-toolbar button[aria-pressed=true],#pb-tools #pb-accept,#pb-tools #pb-edit),body.pj-roadmap-dark #personal-roadmap :is(button.primary,button[aria-pressed=true]){background:#536a83!important;color:white!important;border-color:#94b4ce!important}
+body.pj-roadmap-dark #interactive #scr-toolbar :is(#pj-roadmap-theme,#pb-theme),body.pj-roadmap-dark #personal-roadmap #pj-roadmap-theme{background:#233b52!important;color:#ffdc82!important}
+body.pj-roadmap-dark #interactive:not(.pb-builder) :is(#scr-grid,#scr-domain-grid) a[data-scr-id]:not(:hover):not(:focus-visible):not([aria-expanded=true]){background:color-mix(in srgb,var(--tile,#4b7495) 70%,#142638)!important;color:#fff!important}
+body.pj-roadmap-dark #interactive:not(.pb-builder) :is(#scr-grid,#scr-domain-grid) a[data-scr-id]:is(:hover,:focus-visible,[aria-expanded=true]){background:#d9e9f5!important;color:#142638!important}
+body.pj-roadmap-dark #personal-roadmap :is(.pr-tile-name .pr-cert-name,.pr-card small,.pr-share-heading,.pr-share-footer,.pr-slot.pr-blank,.pr-message){color:#e1edf9!important}
+body.pj-roadmap-dark #personal-roadmap .pr-column .pr-card{background:#1b2c3e!important;color:#f3f6fa!important}
+body.pj-roadmap-dark #personal-roadmap .pr-slot.pr-blank{background:#233b5266!important;border-color:#688098!important}
+body.pj-roadmap-dark :is(#scr-tip,#scr-details,#cp){background:#1b2c3e!important;color:#f3f6fa!important;border-color:#688098!important;color-scheme:dark}
+body.pj-roadmap-dark :is(#scr-tip,#scr-details,#cp) :is(h2,h3,h4,p,small,dt,dd,label,.scr-detail-name){color:#f3f6fa!important}
+body.pj-roadmap-dark :is(#scr-tip,#scr-details,#cp) :is(.scr-detail-price,.scr-detail-body,.scr-detail-pricing){background:#233b52!important;color:#f3f6fa!important}
+body.pj-roadmap-dark :is(#scr-details,#cp) :is(button,select,input){background:#233b52!important;color:#f3f6fa!important;border-color:#688098!important}
+body.pj-roadmap-dark #interactive .compact-sub-shade.engineer{background:#412b21!important}
+body.pj-roadmap-dark #interactive .compact-sub-shade.mgmt{background:#2a3441!important}
+body.pj-roadmap-dark #interactive .compact-sub-shade.blue{background:#1c354e!important}
+body.pj-roadmap-dark #interactive .compact-sub-shade.red{background:#422738!important}
+body.pj-roadmap-dark #interactive .compact-sub-shade{border-color:#63798c!important}
+#interactive #scr-toolbar{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:6px 8px!important;box-sizing:border-box;max-width:100%;min-width:0}
+#interactive #scr-toolbar #scr-search{margin:0!important;align-items:center;min-width:0;max-width:100%}
+#interactive #scr-toolbar :is(.scr-metadata-tools,.scr-toolbar-end,#pb-tools){align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;gap:6px!important;box-sizing:border-box}
+#interactive #scr-toolbar .scr-toolbar-end{display:flex}
+#interactive #scr-toolbar #scr-search input{min-width:0;max-width:100%}
+@media(max-width:1450px){#interactive .scr-heading{flex-wrap:wrap!important;align-items:center!important;gap:8px!important}#interactive .scr-heading .scr-tools{flex:1 0 100%!important;width:100%;min-width:0;max-width:100%}#interactive .scr-heading #scr-toolbar{width:100%!important;margin-inline:auto!important;justify-content:flex-start!important}}
+@media(max-width:1100px){#interactive #scr-toolbar{width:100%!important;margin-inline:auto!important;justify-content:flex-start!important;padding:8px!important}#interactive #scr-toolbar #scr-search{flex:1 0 100%!important;width:100%;display:flex!important;flex-wrap:nowrap!important}#interactive #scr-toolbar #scr-search input{flex:1 1 auto!important;width:auto!important}#interactive #scr-toolbar .scr-metadata-tools{flex:1 0 100%!important;display:flex!important;justify-content:flex-start!important}#interactive #scr-toolbar #pb-tools:not([hidden]){flex:1 0 100%!important}#interactive #scr-toolbar .scr-toolbar-end{flex:1 0 100%!important;margin-inline:0!important;justify-content:flex-start!important}#interactive #scr-toolbar .scr-spans{flex:0 1 auto!important;width:auto!important}#interactive #scr-toolbar .scr-toolbar-end>a{white-space:normal}}
+@media(max-width:620px){#interactive #scr-toolbar{gap:8px!important;padding:8px!important}#interactive #scr-toolbar #scr-search button{min-width:50px;padding-inline:9px!important}#interactive #scr-toolbar .scr-metadata-tools>*{flex:1 1 130px;min-width:0;max-width:100%}#interactive #scr-toolbar .scr-metadata-tools select,#interactive #scr-toolbar .scr-metadata-tools button{max-width:100%;white-space:normal}#interactive #scr-toolbar .scr-toolbar-end>a{flex:1 1 132px;text-align:center}#interactive #scr-toolbar #pb-tools:not([hidden])>*:not([hidden]){max-width:100%;min-width:0}}
+#personal-roadmap .pr-bar,#personal-roadmap .pr-edit-tools{align-items:center;flex-wrap:wrap;gap:6px 8px;max-width:100%;min-width:0;box-sizing:border-box}
+#personal-roadmap .pr-bar label{margin:0;min-width:0}#personal-roadmap .pr-bar select{max-width:100%;min-width:0}
+@media(max-width:1100px){#personal-roadmap .pr-bar{justify-content:flex-start;gap:8px!important}#personal-roadmap .pr-edit-tools{flex:1 0 100%;width:100%;justify-content:flex-start}}
+@media(max-width:620px){#personal-roadmap .pr-edit-tools label{flex:1 1 135px}#personal-roadmap .pr-edit-tools label select{width:100%}#personal-roadmap .pr-bar .pr-edit-nav{max-width:100%;white-space:normal}}

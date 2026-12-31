@@ -1,0 +1,848 @@
+{
+  "Altered Security": {
+    "id": 1,
+    "abbreviatedName": "Altered Security",
+    "logoUrl": "",
+    "websiteUrl": "https://www.alteredsecurity.com/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Amazon Web Services": {
+    "id": 2,
+    "abbreviatedName": "AWS",
+    "logoUrl": "",
+    "websiteUrl": "https://aws.amazon.com/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "APMG International": {
+    "id": 3,
+    "abbreviatedName": "APMG",
+    "logoUrl": "",
+    "websiteUrl": "https://apmg-international.com/product",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Apple": {
+    "id": 4,
+    "abbreviatedName": "Apple",
+    "logoUrl": "",
+    "websiteUrl": "https://training.apple.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "ASIS International": {
+    "id": 5,
+    "abbreviatedName": "ASIS",
+    "logoUrl": "",
+    "websiteUrl": "https://www.asisonline.org/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "BCS, The Chartered Institute for IT": {
+    "id": 6,
+    "abbreviatedName": "BCS",
+    "logoUrl": "",
+    "websiteUrl": "https://www.bcs.org/qualifications-and-certifications/certifications-for-professionals/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Centri": {
+    "id": 7,
+    "abbreviatedName": "Centri",
+    "logoUrl": "",
+    "websiteUrl": "https://www.centri.org/training/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Certiport": {
+    "id": 8,
+    "abbreviatedName": "Certiport",
+    "logoUrl": "",
+    "websiteUrl": "https://certiport.pearsonvue.com/Certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "CertNexus": {
+    "id": 9,
+    "abbreviatedName": "CertNexus",
+    "logoUrl": "",
+    "websiteUrl": "https://certnexus.com/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Chartered Institute of Information Security": {
+    "id": 10,
+    "abbreviatedName": "CIISec",
+    "logoUrl": "",
+    "websiteUrl": "https://www.ciisec.org/frameworks/knowledge-framework/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Check Point Software Technologies": {
+    "id": 11,
+    "abbreviatedName": "Check Point",
+    "logoUrl": "",
+    "websiteUrl": "https://www.checkpoint.com/services/training/certification-program/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Cisco": {
+    "id": 12,
+    "abbreviatedName": "Cisco",
+    "logoUrl": "",
+    "websiteUrl": "https://www.cisco.com/site/us/en/learn/training-certifications/certifications/index.html",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Cloud Credential Council": {
+    "id": 13,
+    "abbreviatedName": "CCC",
+    "logoUrl": "",
+    "websiteUrl": "https://www.cloudcredential.org/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Cloud Native Computing Foundation": {
+    "id": 14,
+    "abbreviatedName": "CNCF",
+    "logoUrl": "",
+    "websiteUrl": "https://www.cncf.io/training/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Cloud Security Alliance": {
+    "id": 15,
+    "abbreviatedName": "CSA",
+    "logoUrl": "",
+    "websiteUrl": "https://cloudsecurityalliance.org/education",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "CompTIA": {
+    "id": 16,
+    "abbreviatedName": "CompTIA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.comptia.org/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "CREST": {
+    "id": 17,
+    "abbreviatedName": "CREST",
+    "logoUrl": "",
+    "websiteUrl": "https://www.crest-approved.org/skills-certifications-careers/crest-certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "CWNP": {
+    "id": 18,
+    "abbreviatedName": "CWNP",
+    "logoUrl": "",
+    "websiteUrl": "https://www.cwnp.com/it-certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Cyber Struggle": {
+    "id": 19,
+    "abbreviatedName": "Cyber Struggle",
+    "logoUrl": "",
+    "websiteUrl": "https://cyberstruggle.org/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "CyberDefenders": {
+    "id": 20,
+    "abbreviatedName": "CyberDefenders",
+    "logoUrl": "",
+    "websiteUrl": "https://cyberdefenders.org/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Data Security Council of India": {
+    "id": 21,
+    "abbreviatedName": "DSCI",
+    "logoUrl": "",
+    "websiteUrl": "https://www.dsci.in/content/dsci-certified-privacy-professional-dcpp",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "DNV": {
+    "id": 22,
+    "abbreviatedName": "DNV",
+    "logoUrl": "",
+    "websiteUrl": "https://www.dnv.com/services/cyber-security-paths/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "DRI International": {
+    "id": 23,
+    "abbreviatedName": "DRI",
+    "logoUrl": "",
+    "websiteUrl": "https://drii.org/certificationoverview",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "EC-Council": {
+    "id": 24,
+    "abbreviatedName": "EC-Council",
+    "logoUrl": "",
+    "websiteUrl": "https://www.eccouncil.org/train-certify/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "ecfirst": {
+    "id": 25,
+    "abbreviatedName": "ecfirst",
+    "logoUrl": "",
+    "websiteUrl": "https://ecfirst.com/certification-exam-fees-and-course-pricing/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "European IT Certification Institute": {
+    "id": 26,
+    "abbreviatedName": "EITCI",
+    "logoUrl": "",
+    "websiteUrl": "https://eitca.org/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "exida": {
+    "id": 27,
+    "abbreviatedName": "exida",
+    "logoUrl": "",
+    "websiteUrl": "https://www.exida.com/certification/personnel",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "EXIN": {
+    "id": 28,
+    "abbreviatedName": "EXIN",
+    "logoUrl": "",
+    "websiteUrl": "https://www.exin.com/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Exterro": {
+    "id": 29,
+    "abbreviatedName": "Exterro",
+    "logoUrl": "",
+    "websiteUrl": "https://store.exterro.com/pages/training",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "F5": {
+    "id": 30,
+    "abbreviatedName": "F5",
+    "logoUrl": "",
+    "websiteUrl": "https://education.f5.com/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Fortinet": {
+    "id": 31,
+    "abbreviatedName": "Fortinet",
+    "logoUrl": "",
+    "websiteUrl": "https://www.fortinet.com/training-certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Global Association for Quality Management": {
+    "id": 32,
+    "abbreviatedName": "GAQM",
+    "logoUrl": "",
+    "websiteUrl": "https://gaqm.org/certification_category",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Global Information Assurance Certification": {
+    "id": 33,
+    "abbreviatedName": "GIAC",
+    "logoUrl": "",
+    "websiteUrl": "https://www.giac.org/get-certified/giac-portfolio-certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Google Cloud": {
+    "id": 34,
+    "abbreviatedName": "Google Cloud",
+    "logoUrl": "",
+    "websiteUrl": "https://cloud.google.com/learn/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "H Layer Credentialing": {
+    "id": 35,
+    "abbreviatedName": "H Layer",
+    "logoUrl": "",
+    "websiteUrl": "https://www.thehlayer.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Hack The Box": {
+    "id": 36,
+    "abbreviatedName": "HTB",
+    "logoUrl": "",
+    "websiteUrl": "https://academy.hackthebox.com/preview/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "HPE Juniper Networking": {
+    "id": 37,
+    "abbreviatedName": "HPE Juniper",
+    "logoUrl": "",
+    "websiteUrl": "https://www.hpe.com/us/en/services/networking/learn-certify.html",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Identity Management Institute": {
+    "id": 38,
+    "abbreviatedName": "IMI",
+    "logoUrl": "",
+    "websiteUrl": "https://identitymanagementinstitute.org/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "IDPro": {
+    "id": 39,
+    "abbreviatedName": "IDPro",
+    "logoUrl": "",
+    "websiteUrl": "https://idpro.org/cidpro/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "INE Security": {
+    "id": 40,
+    "abbreviatedName": "INE",
+    "logoUrl": "",
+    "websiteUrl": "https://ine.com/security",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Infosec Institute": {
+    "id": 41,
+    "abbreviatedName": "Infosec",
+    "logoUrl": "",
+    "websiteUrl": "https://www.infosecinstitute.com/skills/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Institute for Security and Open Methodologies": {
+    "id": 42,
+    "abbreviatedName": "ISECOM",
+    "logoUrl": "",
+    "websiteUrl": "https://www.isecom.org/certifications.html",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "IntelTechniques": {
+    "id": 43,
+    "abbreviatedName": "IntelTechniques",
+    "logoUrl": "",
+    "websiteUrl": "https://inteltechniques.com/training-osip",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Association of Computer Investigative Specialists": {
+    "id": 44,
+    "abbreviatedName": "IACIS",
+    "logoUrl": "",
+    "websiteUrl": "https://www.iacis.com/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Association of Privacy Professionals": {
+    "id": 45,
+    "abbreviatedName": "IAPP",
+    "logoUrl": "",
+    "websiteUrl": "https://iapp.org/certify",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Board for IT Governance Qualifications": {
+    "id": 46,
+    "abbreviatedName": "IBITGQ",
+    "logoUrl": "",
+    "websiteUrl": "https://www.ibitgq.org/exams",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Institute of Business Analysis": {
+    "id": 47,
+    "abbreviatedName": "IIBA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.iiba.org/business-analysis-certifications/iiba-certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Security Management Institute": {
+    "id": 48,
+    "abbreviatedName": "ISMI",
+    "logoUrl": "",
+    "websiteUrl": "https://www.ismi.org.uk/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Society of Automation": {
+    "id": 49,
+    "abbreviatedName": "ISA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.isa.org/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "International Society of Forensic Computer Examiners": {
+    "id": 50,
+    "abbreviatedName": "ISFCE",
+    "logoUrl": "",
+    "websiteUrl": "https://isfce.com/cce-certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "ISACA": {
+    "id": 51,
+    "abbreviatedName": "ISACA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.isaca.org/credentialing",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "ISC2": {
+    "id": 52,
+    "abbreviatedName": "ISC2",
+    "logoUrl": "",
+    "websiteUrl": "https://www.isc2.org/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Linux Foundation": {
+    "id": 53,
+    "abbreviatedName": "Linux Foundation",
+    "logoUrl": "",
+    "websiteUrl": "https://training.linuxfoundation.org/certification-catalog/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Linux Professional Institute": {
+    "id": 54,
+    "abbreviatedName": "LPI",
+    "logoUrl": "",
+    "websiteUrl": "https://www.lpi.org/our-certifications/summary-of-lpi-certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "MAD20 Technologies": {
+    "id": 55,
+    "abbreviatedName": "MAD20",
+    "logoUrl": "",
+    "websiteUrl": "https://mad20.com/curriculum",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Microsoft": {
+    "id": 56,
+    "abbreviatedName": "Microsoft",
+    "logoUrl": "",
+    "websiteUrl": "https://learn.microsoft.com/en-us/credentials/browse/?credential_types=certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Mile2": {
+    "id": 57,
+    "abbreviatedName": "Mile2",
+    "logoUrl": "",
+    "websiteUrl": "https://mile2.com/exam-combos/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Mirantis": {
+    "id": 58,
+    "abbreviatedName": "Mirantis",
+    "logoUrl": "",
+    "websiteUrl": "https://training.mirantis.com/certification/dca-certification-exam",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Mosse Cyber Security Institute": {
+    "id": 59,
+    "abbreviatedName": "MCSI",
+    "logoUrl": "",
+    "websiteUrl": "https://www.mosse-institute.com/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "OCEG": {
+    "id": 60,
+    "abbreviatedName": "OCEG",
+    "logoUrl": "",
+    "websiteUrl": "https://www.oceg.org/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "OffSec": {
+    "id": 61,
+    "abbreviatedName": "OffSec",
+    "logoUrl": "",
+    "websiteUrl": "https://www.offsec.com/courses/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "OpenText": {
+    "id": 62,
+    "abbreviatedName": "OpenText",
+    "logoUrl": "",
+    "websiteUrl": "https://www.opentext.com/learning-services/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Palo Alto Networks": {
+    "id": 63,
+    "abbreviatedName": "PAN",
+    "logoUrl": "",
+    "websiteUrl": "https://www.paloaltonetworks.com/services/education/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "PCI Security Standards Council": {
+    "id": 64,
+    "abbreviatedName": "PCI SSC",
+    "logoUrl": "",
+    "websiteUrl": "https://www.pcisecuritystandards.org/program_training_and_qualification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "PECB": {
+    "id": 65,
+    "abbreviatedName": "PECB",
+    "logoUrl": "",
+    "websiteUrl": "https://pecb.com/en/education-and-certification-for-individuals",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "PeopleCert": {
+    "id": 66,
+    "abbreviatedName": "PeopleCert",
+    "logoUrl": "",
+    "websiteUrl": "https://www.peoplecert.org/browse-certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "PortSwigger": {
+    "id": 67,
+    "abbreviatedName": "PortSwigger",
+    "logoUrl": "",
+    "websiteUrl": "https://portswigger.net/web-security/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Practical DevSecOps": {
+    "id": 68,
+    "abbreviatedName": "PDSO",
+    "logoUrl": "",
+    "websiteUrl": "https://www.pdevsecops.com/exam-and-certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Project Management Institute": {
+    "id": 69,
+    "abbreviatedName": "PMI",
+    "logoUrl": "",
+    "websiteUrl": "https://www.pmi.org/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Red Hat": {
+    "id": 71,
+    "abbreviatedName": "Red Hat",
+    "logoUrl": "",
+    "websiteUrl": "https://www.redhat.com/en/services/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Salesforce": {
+    "id": 72,
+    "abbreviatedName": "Salesforce",
+    "logoUrl": "",
+    "websiteUrl": "https://trailheadacademy.salesforce.com/certification-overview",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "SANS Institute": {
+    "id": 73,
+    "abbreviatedName": "SANS",
+    "logoUrl": "",
+    "websiteUrl": "https://www.sans.org/cyber-security-certifications/sans-security-awareness-professional-ssap",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Scrum.org": {
+    "id": 74,
+    "abbreviatedName": "Scrum.org",
+    "logoUrl": "",
+    "websiteUrl": "https://www.scrum.org/professional-scrum-certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Shared Assessments": {
+    "id": 75,
+    "abbreviatedName": "Shared Assessments",
+    "logoUrl": "",
+    "websiteUrl": "https://education.sharedassessments.org/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Splunk": {
+    "id": 76,
+    "abbreviatedName": "Splunk",
+    "logoUrl": "",
+    "websiteUrl": "https://www.splunk.com/en_us/training/certification.html",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "SUSE": {
+    "id": 77,
+    "abbreviatedName": "SUSE",
+    "logoUrl": "",
+    "websiteUrl": "https://www.suse.com/training/exam/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "TCM Security": {
+    "id": 78,
+    "abbreviatedName": "TCM Security",
+    "logoUrl": "",
+    "websiteUrl": "https://certifications.tcm-sec.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "The Cyber Scheme": {
+    "id": 79,
+    "abbreviatedName": "TCS",
+    "logoUrl": "",
+    "websiteUrl": "https://thecyberscheme.org/assessment-pathways/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "The Institute of Internal Auditors": {
+    "id": 80,
+    "abbreviatedName": "IIA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.theiia.org/en/certifications/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "The Open Group": {
+    "id": 81,
+    "abbreviatedName": "The Open Group",
+    "logoUrl": "",
+    "websiteUrl": "https://help.opengroup.org/hc/en-us/categories/32236278835986-Knowledge-Based-Certification-Exam-Based",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "The SABSA Institute": {
+    "id": 82,
+    "abbreviatedName": "SABSA",
+    "logoUrl": "",
+    "websiteUrl": "https://sabsa.org/certification/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "The SecOps Group": {
+    "id": 83,
+    "abbreviatedName": "SOG",
+    "logoUrl": "",
+    "websiteUrl": "https://secops.group/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "TÜV AUSTRIA": {
+    "id": 84,
+    "abbreviatedName": "TÜV AUSTRIA",
+    "logoUrl": "",
+    "websiteUrl": "https://www.tuv-akademie.at/en/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "TÜV Rheinland": {
+    "id": 85,
+    "abbreviatedName": "TÜV Rheinland",
+    "logoUrl": "",
+    "websiteUrl": "https://certification.tuv.com/us-en/our-services/personnel-certification/standard",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "UK Cyber Security Council": {
+    "id": 86,
+    "abbreviatedName": "UK CSC",
+    "logoUrl": "",
+    "websiteUrl": "https://www.ukcybersecuritycouncil.org.uk/professional-registration",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "VMware by Broadcom": {
+    "id": 87,
+    "abbreviatedName": "VMware",
+    "logoUrl": "",
+    "websiteUrl": "https://www.broadcom.com/support/education/vmware/certification",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Zachman International / FEAC Institute": {
+    "id": 88,
+    "abbreviatedName": "Zachman / FEAC",
+    "logoUrl": "",
+    "websiteUrl": "https://zachman-feac.com/zachman/zcea-overview",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Zero-Point Security": {
+    "id": 89,
+    "abbreviatedName": "Zero-Point Security",
+    "logoUrl": "",
+    "websiteUrl": "https://www.zeropointsecurity.co.uk/courses",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "DESEC Security": {
+    "id": 90,
+    "abbreviatedName": "DESEC",
+    "logoUrl": "",
+    "websiteUrl": "https://desecsecurity.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "Sec4US": {
+    "id": 91,
+    "abbreviatedName": "Sec4US",
+    "logoUrl": "",
+    "websiteUrl": "https://sec4us.com.br/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "TeleTrusT": {
+    "id": 92,
+    "abbreviatedName": "TeleTrusT",
+    "logoUrl": "",
+    "websiteUrl": "https://www.teletrust.de/tisp/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "TryHackMe": {
+    "id": 93,
+    "abbreviatedName": "THM",
+    "logoUrl": "",
+    "websiteUrl": "https://tryhackme.com/certifications",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "WiFiChallenge": {
+    "id": 94,
+    "abbreviatedName": "WiFiChallenge",
+    "logoUrl": "",
+    "websiteUrl": "https://academy.wifichallenge.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  },
+  "SecurityPaths": {
+    "id": 95,
+    "abbreviatedName": "SecurityPaths",
+    "logoUrl": "",
+    "websiteUrl": "https://academy.securitypaths.com/",
+    "foundationDate": "",
+    "iso17024Status": "",
+    "nonprofitStatus": ""
+  }
+}
