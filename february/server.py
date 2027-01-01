@@ -1,0 +1,205 @@
+"""Loopback-only development server. Never deploy this on a public host."""
+import hashlib, hmac, json, os, re, secrets, sqlite3, time
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from functools import lru_cache
+from contextlib import closing
+from build import ROOT, PAGES, build, load_catalog
+
+DB = Path(os.environ.get('LOCALAPPDATA',Path.home()))/'PaulJerimy'/'february.sqlite'
+KEYS = {'plan','editor','editor:versions','editor:theme','career','career:common:2026','views0','views3','personal:versions'}
+
+@lru_cache(maxsize=1)
+def rank_catalog():
+    data=load_catalog()
+    # ID 224 is a learning recommendation, not a certification.
+    return {str(c['id']):c for c in data['blocks'] if c['id']!=224}
+
+def rank_admin(db,user):
+    return bool(user and db.execute('SELECT 1 FROM rank_admins WHERE name=?',(user,)).fetchone())
+
+def set_rank_admin(name,grant=True):
+    name=name.lower()
+    with closing(sqlite3.connect(DB)) as db, db:
+        if not db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():
+            raise ValueError('Create the local profile before granting report access.')
+        if grant:db.execute('INSERT OR IGNORE INTO rank_admins VALUES(?)',(name,))
+        else:db.execute('DELETE FROM rank_admins WHERE name=?',(name,))
+
+def setup():
+    DB.parent.mkdir(parents=True,exist_ok=True)
+    with closing(sqlite3.connect(DB)) as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,salt BLOB,digest BLOB);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,name TEXT,expiry INTEGER);
+        CREATE TABLE IF NOT EXISTS records(name TEXT,k TEXT,value TEXT,version INTEGER,PRIMARY KEY(name,k));
+        CREATE TABLE IF NOT EXISTS account_settings(name TEXT PRIMARY KEY,display_name TEXT NOT NULL,email TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS rank_votes(name TEXT NOT NULL,cert_id TEXT NOT NULL,direction INTEGER NOT NULL CHECK(direction IN (-1,1)),rank_at_vote INTEGER NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(name,cert_id));
+        CREATE INDEX IF NOT EXISTS rank_votes_cert ON rank_votes(cert_id);
+        CREATE TABLE IF NOT EXISTS rank_admins(name TEXT PRIMARY KEY);
+        """)
+
+def digest(password,salt):
+    return hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=2,maxmem=67108864)
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self,code,obj,cookie=None):
+        body=obj if isinstance(obj,bytes) else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header('Content-Type',('text/html' if isinstance(obj,bytes) else 'application/json')+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','SAMEORIGIN')
+        self.send_header('Referrer-Policy','no-referrer')
+        if cookie is not None:
+            self.send_header('Set-Cookie',f'pj_local={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age={28800 if cookie else 0}')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_request(self):
+        host='127.0.0.1:'+str(self.server.server_port)
+        if self.headers.get('Host')!=host:
+            return self.reply(403,{'error':'Use the loopback URL.'})
+        path=self.path.partition('?')[0]
+        if self.command=='GET':
+            if path=='/':
+                self.send_response(302)
+                self.send_header('Location','/roadmapDRAFt.html')
+                self.end_headers()
+                return
+            page=path[1:]
+            if page in [p+'.html' for p in PAGES]+['profile.html']:
+                return self.reply(200,(ROOT/'public'/page).read_bytes())
+            if path!='/api/profile':
+                return self.reply(404,{'error':'Unknown page'})
+            fields={}
+        else:
+            if self.headers.get('Origin')!='http://'+host or self.headers.get_content_type()!='application/json':
+                return self.reply(403,{'error':'Invalid origin or content type.'})
+            try:
+                size=int(self.headers.get('Content-Length',0))
+                if not 0<size<=4*1024*1024:
+                    return self.reply(413,{'error':'Save exceeds the 4 MB request limit.'})
+                fields=json.loads(self.rfile.read(size))
+                if not isinstance(fields,dict):raise ValueError
+            except (ValueError,RecursionError):
+                return self.reply(400,{'error':'Invalid request.'})
+        cookies=SimpleCookie(self.headers.get('Cookie',''))
+        token=cookies['pj_local'].value if 'pj_local' in cookies else ''
+        sid=hashlib.sha256(token.encode()).hexdigest()
+        with closing(sqlite3.connect(DB)) as db:
+            if self.command=='POST':
+                # Keep session validation and mutation in one transaction. A revoked
+                # session must not write records after an account is deleted.
+                db.execute('BEGIN IMMEDIATE')
+            userrow=db.execute('SELECT name FROM sessions WHERE token=? AND expiry>?',(sid,time.time())).fetchone()
+            user=userrow[0] if userrow else None
+            if path=='/api/profile' and self.command=='GET':
+                rows=db.execute('SELECT k,value,version FROM records WHERE name=?',(user,))
+                settings=db.execute('SELECT display_name,email FROM account_settings WHERE name=?',(user,)).fetchone()
+                count=db.execute('SELECT COUNT(*) FROM sessions WHERE name=? AND expiry>?',(user,time.time())).fetchone()[0]
+                return self.reply(200,dict(user=user,session=sid if user else None,
+                    account=dict(displayName=settings[0] if settings else user,email=settings[1] if settings else '',sessions=count) if user else None,
+                    records={k:dict(value=v,version=n) for k,v,n in rows},
+                    rankVotes={c:d for c,d in db.execute('SELECT cert_id,direction FROM rank_votes WHERE name=?',(user,))} if user else {},
+                    rankAdmin=rank_admin(db,user)))
+            if path=='/api/logout':
+                db.execute('DELETE FROM sessions WHERE token=?',(sid,))
+                db.commit()
+                return self.reply(200,{},'')
+            if path in ('/api/register','/api/login'):
+                name,password=fields.get('name'),fields.get('password')
+                if not isinstance(name,str) or not re.fullmatch('[A-Za-z0-9_]{3,32}',name) or not isinstance(password,str) or not 12<=len(password)<=128:
+                    return self.reply(400,{'error':'Check username and password length.'})
+                name=name.lower()
+                if path=='/api/register':
+                    salt=secrets.token_bytes(16)
+                    try:db.execute('INSERT INTO users VALUES(?,?,?)',(name,salt,digest(password,salt)))
+                    except sqlite3.IntegrityError:return self.reply(409,{'error':'Username taken.'})
+                else:
+                    row=db.execute('SELECT salt,digest FROM users WHERE name=?',(name,)).fetchone()
+                    if not row or not hmac.compare_digest(row[1],digest(password,row[0])):
+                        return self.reply(401,{'error':'Incorrect username or password.'})
+                token=secrets.token_urlsafe(32)
+                db.execute('DELETE FROM sessions WHERE token=? OR expiry<=?',(sid,time.time()))
+                db.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),name,time.time()+28800))
+                db.commit()
+                return self.reply(200,{},token)
+            if not user or sid!=fields.get('session'):
+                return self.reply(401,{'error':'Session changed. Export pending edits and reload.'})
+            if path=='/api/rank-vote':
+                cert_id,direction=fields.get('certId'),fields.get('direction')
+                if not isinstance(cert_id,str) or cert_id not in rank_catalog() or type(direction)!=int or direction not in (-1,1):
+                    return self.reply(400,{'error':'Choose a valid certification and rank direction.'})
+                rank=rank_catalog()[cert_id]['row']
+                result=db.execute('INSERT OR IGNORE INTO rank_votes VALUES(?,?,?,?,?)',(user,cert_id,direction,rank,int(time.time())))
+                saved=db.execute('SELECT direction FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id)).fetchone()[0]
+                db.commit()
+                return self.reply(200,dict(direction=saved,accepted=bool(result.rowcount)))
+            if path=='/api/rank-report':
+                if not rank_admin(db,user):return self.reply(403,{'error':'Rank feedback is restricted to administrators.'})
+                rows=db.execute('SELECT cert_id,SUM(direction=1),SUM(direction=-1),MIN(rank_at_vote),MAX(rank_at_vote) FROM rank_votes GROUP BY cert_id').fetchall()
+                return self.reply(200,dict(rows=[dict(certId=c,higher=up,lower=down,minRank=lo,maxRank=hi) for c,up,down,lo,hi in rows]))
+            if path=='/api/account':
+                display,email=fields.get('displayName'),fields.get('email')
+                if not isinstance(display,str) or not 1<=len(display.strip())<=80 or not isinstance(email,str) or len(email)>254 or (email and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email)):
+                    return self.reply(400,{'error':'Enter a display name and a valid email address, or leave email empty.'})
+                db.execute('INSERT OR REPLACE INTO account_settings VALUES(?,?,?)',(user,display.strip(),email.strip()))
+                db.commit()
+                return self.reply(200,{})
+            if path in ('/api/password','/api/revoke-sessions','/api/delete-account'):
+                password=fields.get('password')
+                if not isinstance(password,str) or not 12<=len(password)<=128:
+                    return self.reply(400,{'error':'Enter your current password.'})
+                row=db.execute('SELECT salt,digest FROM users WHERE name=?',(user,)).fetchone()
+                if not row or not hmac.compare_digest(row[1],digest(password,row[0])):
+                    return self.reply(401,{'error':'Incorrect current password.'})
+                if path=='/api/password':
+                    new=fields.get('newPassword')
+                    if not isinstance(new,str) or not 12<=len(new)<=128 or new==password:
+                        return self.reply(400,{'error':'Choose a different password of 12-128 characters.'})
+                    salt=secrets.token_bytes(16)
+                    db.execute('UPDATE users SET salt=?,digest=? WHERE name=?',(salt,digest(new,salt),user))
+                    db.execute('DELETE FROM sessions WHERE name=?',(user,))
+                    token=secrets.token_urlsafe(32)
+                    db.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user,time.time()+28800))
+                    db.commit()
+                    return self.reply(200,{},token)
+                if path=='/api/revoke-sessions':
+                    db.execute('DELETE FROM sessions WHERE name=? AND token<>?',(user,sid));db.commit()
+                    return self.reply(200,{})
+                if fields.get('confirmation')!=user:
+                    return self.reply(400,{'error':'Type your username to confirm deletion.'})
+                for table in ('records','sessions','account_settings','rank_votes','rank_admins','users'):
+                    db.execute(f'DELETE FROM {table} WHERE name=?',(user,))
+                db.commit()
+                return self.reply(200,{},'')
+            if path!='/api/save':return self.reply(404,{'error':'Unknown action.'})
+            key,value,version=fields.get('key'),fields.get('value'),fields.get('version')
+            if not isinstance(key,str) or key not in KEYS or (value is not None and not isinstance(value,str)) or type(version)!=int or not 0<=version<2**53:
+                return self.reply(400,{'error':'Invalid save.'})
+            if version==0:
+                result=db.execute('INSERT OR IGNORE INTO records VALUES(?,?,?,1)',(user,key,value))
+            else:
+                result=db.execute('UPDATE records SET value=?,version=version+1 WHERE name=? AND k=? AND version=?',(value,user,key,version))
+            db.commit()
+            if not result.rowcount:return self.reply(409,{'error':'Conflict. Export pending edits in My roadmaps, then reload.'})
+            return self.reply(200,dict(version=version+1))
+    do_GET=do_POST=handle_request
+
+if __name__=='__main__':
+    import sys
+    setup()
+    if len(sys.argv)==3 and sys.argv[1] in ('--grant-rank-admin','--revoke-rank-admin'):
+        try:set_rank_admin(sys.argv[2],sys.argv[1]=='--grant-rank-admin')
+        except ValueError as e:sys.exit(str(e))
+        print('Rank report access updated. Reload the profile page.')
+        sys.exit(0)
+    build()
+    with ThreadingHTTPServer(('127.0.0.1',8727),Handler) as server:
+        print('Open http://127.0.0.1:8727/  (Ctrl+C to stop)',flush=True)
+        import webbrowser
+        if '--open' in sys.argv:webbrowser.open('http://127.0.0.1:8727/')
+        try:server.serve_forever()
+        except KeyboardInterrupt:pass

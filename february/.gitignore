@@ -1,0 +1,7 @@
+public/
+wordpress/
+__pycache__/
+*.pyc
+*.sqlite*
+*.db
+.env*

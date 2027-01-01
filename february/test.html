@@ -1,0 +1,53 @@
+<!doctype html><meta charset=utf-8><h1>February roadmap tests</h1><pre></pre><iframe width="1200" height="700"></iframe>
+<script>
+const out=document.querySelector('pre'),frame=document.querySelector('iframe');
+const log=t=>out.textContent+=t+'\n';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const $=s=>frame.contentDocument.querySelector(s);
+const btn=t=>[...frame.contentDocument.querySelectorAll('button')].find(b=>b.textContent===t);
+async function until(fn){for(let i=0;i<150;i++){if(fn())return;await wait(40)}throw Error(String(fn)+' '+$('#pj-state')?.textContent)}
+async function go(page){
+ await new Promise(resolve=>{frame.onload=resolve;frame.src='/'+page+'.html'});
+ await until(()=>[...frame.contentDocument.querySelectorAll('#pj-bar button')].find(b=>b.textContent.startsWith('My roadmaps')));
+ await wait(180);
+ if($('#pj-state').hasAttribute('data-error'))throw Error($('#pj-state').textContent);
+ log(page+' loaded');
+}
+async function saved(){await until(()=>$('#pj-state').textContent==='Saved to profile')}
+async function run(){
+ const name='tester'+Date.now();
+ await go('roadmapDRAFt');
+ if(!btn('Sign in')){[...frame.contentDocument.querySelectorAll('#pj-bar button')].find(b=>b.textContent.startsWith('My roadmaps')).click();btn('Sign out').click();await until(()=>btn('Sign in'))}
+ btn('Sign in').click();btn('Create profile').click();
+ $('#pj-panel input').value=name;$('#pj-panel input[type=password]').value='local-preview-password';
+ $('#pj-panel form').requestSubmit();await until(()=>btn('Saved views')&&!btn('Sign in'));
+ $('#scr-currency').value='GBP';$('#scr-query').value='Azure';$('#scr-view-toggle').click();
+ btn('Saved views').click();$('#pj-panel input').value='Test view';$('#pj-panel form').requestSubmit();await saved();
+ await go('roadmapDRAFt');btn('Saved views').click();btn('Test view').click();
+ await until(()=>$('#scr-currency').value==='GBP'&&$('#scr-query').value==='Azure'&&$('#scr-zoom-reset').textContent==='100%');
+ log('Named certification view restored');
+ await go('personal-certification-roadmap');
+ const title=$('.pr-title-row input');title.value='Test roadmap';title.dispatchEvent(new Event('change'));await saved();
+ await go('personal-certification-roadmap');await until(()=>$('.pr-title-row input').value==='Test roadmap');
+ log('Personal roadmap restored');
+ await go('personal-roadmap-builder');$('#pb-save').click();$('#pb-version-name').value='Test version';$('#pb-version-name').oninput();$('#pb-version-confirm').click();await saved();
+ await go('it-career-roadmap');$('#framework').click();btn('Saved views').click();$('#pj-panel input').value='NICE';$('#pj-panel form').requestSubmit();await saved();
+ await go('it-career-roadmap');btn('Saved views').click();$('#pj-panel .pj-grow').click();await until(()=>$('#framework').getAttribute('aria-pressed')==='true');
+ const records=(await (await fetch('/api/profile')).json()).records;
+ if(!records['editor:versions']?.value.includes('Test version'))throw Error('Version missing');
+ log('Custom version saved and career view restored');
+ const profile=await (await fetch('/api/profile')).json();
+ const plan=JSON.parse(profile.records.plan.value);plan.items['413']={status:'Studying',target:'2027-02-05',deps:[],tasks:[{text:'Practice',done:true}],cost:{}};
+ const seed=await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:'plan',value:JSON.stringify(plan),version:profile.records.plan.version,session:profile.session})});if(!seed.ok)throw Error('Plan seed failed');
+ await new Promise(resolve=>{frame.onload=resolve;frame.src='/profile.html'});await until(()=>$('#profile-workspace')&&!$('#profile-workspace').hidden);
+ btn('Custom roadmaps').click();await until(()=>$('#profile-content').textContent.includes('Test version'));
+ btn('Personal roadmaps').click();btn('Save a copy').click();$('#profile-dialog input').value='Saved personal roadmap';$('#profile-dialog form').requestSubmit();await until(()=>$('#profile-content').textContent.includes('Saved personal roadmap')&&!$('#profile-dialog').open);
+ btn('Certification plan').click();await until(()=>$('#profile-content').textContent.includes('Security+'));btn('Edit').click();$('#profile-dialog select').value='Scheduled';$('#profile-dialog form').requestSubmit();await until(()=>$('#profile-content .chip')?.textContent==='Scheduled');
+ btn('Account settings').click();const display=[...frame.contentDocument.querySelectorAll('#profile-content input')][1];display.value='Test display name';$('#profile-content form').requestSubmit();await until(()=>$('#profile-name').textContent==='Test display name');
+ const profileRecords=(await (await fetch('/api/profile')).json()).records;
+ if(JSON.parse(profileRecords.plan.value).items['413'].status!=='Scheduled'||JSON.parse(profileRecords['personal:versions'].value)[0].plan.items['413'].status!=='Studying')throw Error('Snapshot or plan status missing');
+ log('Profile inventory, personal snapshots, plan editing and settings saved');
+ btn('Sign out').click();await until(()=>btn('Sign in'));log('PASS');
+}
+run().catch(e=>log('FAIL '+e+' '+e.stack));
+</script>

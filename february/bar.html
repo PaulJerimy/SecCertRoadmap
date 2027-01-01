@@ -1,0 +1,24 @@
+<style>
+#pj-bar,#pj-panel{font:14px/1.45 system-ui;color:#15384e;box-sizing:border-box}
+#pj-bar{background:#103449;color:white;display:flex;align-items:center;gap:10px;padding:7px clamp(10px,2vw,32px);flex-wrap:wrap}
+#pj-bar strong{letter-spacing:.02em;margin-right:auto}
+#pj-bar small{margin:0;color:#bfe5dd}
+#pj-bar small[data-error]{color:#ffd287;font-weight:bold}
+#pj-bar button,#pj-panel button,#pj-panel a{font:600 14px system-ui;border-radius:6px;padding:8px 12px;border:1px solid #cadce2;background:white;color:#164456;cursor:pointer;text-decoration:none;text-transform:none;min-height:34px}
+#pj-panel{border:none;border-radius:14px;padding:24px;width:min(460px,94vw);max-height:88dvh;background:white;box-shadow:0 15px 70px #08273740}
+#pj-panel::backdrop{background:#09253599}
+#pj-panel h2{font:700 23px system-ui;margin:0 0 16px;color:inherit}
+#pj-panel h3{font:650 16px system-ui;margin:18px 0 8px;color:inherit}
+#pj-panel p{margin:8px 0 16px;font:inherit}
+#pj-panel .pj-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#pj-panel label{font:600 14px system-ui;display:block;margin:12px 0}
+#pj-panel input{box-sizing:border-box;display:block;padding:9px;width:100%;font:16px system-ui;color:#14334b;background:#fff;border:1px solid #94acb6;border-radius:6px;margin-top:4px}
+#pj-panel .pj-primary,#pj-bar .pj-primary{background:#117461;color:white;border-color:#117461}
+#pj-panel .pj-grow{flex:1;overflow-wrap:anywhere;text-align:left}
+#pj-panel [aria-current]{background:#e2f4ef;border-color:#117461}
+#pj-panel [role=alert]{color:#952f18}
+#pj-panel button:hover,#pj-bar button:hover,#pj-panel a:hover{box-shadow:inset 0 0 0 2px #70b5ab}
+@media print{#pj-bar,#pj-panel{display:none!important}}
+</style>
+<div id="pj-bar"><strong>Paul Jerimy</strong><small id="pj-state" role="status">Loading profile…</small></div>
+<dialog id="pj-panel" aria-labelledby="pj-title"></dialog>

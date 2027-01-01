@@ -34,3 +34,7 @@ The HTML pages contain the rendering logic and an embedded snapshot of the same 
 ## Credits and license
 
 Roadmap maintained by Paul Jerimy Media, building on the original work by Drackar and prior community contributors (including SamC3's interactive prototype). Previous versions and contributor history remain available in Git history. This repository retains its existing [CC BY-SA 4.0 license](LICENSE.txt); provider names, logos and badges belong to their respective owners and are not relicensed by this repository. See the corresponding issuer for artwork permission and usage terms.
+
+## February 2027 development
+
+This branch contains the February local preview in [february/](february/README.md). Run `python february/server.py --open` (or `february/Start-February.cmd` on Windows) to test the new profile, saved roadmap, certification plan, and rank voting features. Do not deploy the local authentication server to production. The root pages remain the January standalone edition.
