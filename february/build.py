@@ -41,7 +41,7 @@ def build():
             if i == 0:
                 vote_anchor='    methodFacts(methods);'
                 assert script.count(vote_anchor)==1
-                script=script.replace(vote_anchor,vote_anchor+'\n    if(!learning&&pjRankVote&&link.matches("a[data-scr-id]"))pjRankVote(body,cert);')
+                script=script.replace(vote_anchor,vote_anchor+'\n    const canRankVote=Boolean(!learning&&pjRankVote&&link.matches("a[data-scr-id]"));\n    panel.classList.toggle("pj-has-rank-vote",canRankVote);\n    if(canRankVote)pjRankVote(panel,cert);')
                 before=before.replace('</style>',(ROOT/'rank-feedback.css').read_text('utf8')+'</style>',1)
                 anchor = "setView(mobileQuery.matches?'domain':'full');"
                 assert script.count(anchor)==1

@@ -130,13 +130,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(401,{'error':'Session changed. Export pending edits and reload.'})
             if path=='/api/rank-vote':
                 cert_id,direction=fields.get('certId'),fields.get('direction')
-                if not isinstance(cert_id,str) or cert_id not in rank_catalog() or type(direction)!=int or direction not in (-1,1):
+                if not isinstance(cert_id,str) or cert_id not in rank_catalog() or type(direction)!=int or direction not in (-1,0,1):
                     return self.reply(400,{'error':'Choose a valid certification and rank direction.'})
-                rank=rank_catalog()[cert_id]['row']
-                result=db.execute('INSERT OR IGNORE INTO rank_votes VALUES(?,?,?,?,?)',(user,cert_id,direction,rank,int(time.time())))
-                saved=db.execute('SELECT direction FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id)).fetchone()[0]
+                if direction==0:
+                    result=db.execute('DELETE FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id))
+                else:
+                    rank=rank_catalog()[cert_id]['row']
+                    # A duplicate submission is a no-op; a changed vote replaces the unique row.
+                    result=db.execute('''INSERT INTO rank_votes VALUES(?,?,?,?,?)
+                        ON CONFLICT(name,cert_id) DO UPDATE SET
+                            direction=excluded.direction,rank_at_vote=excluded.rank_at_vote,created_at=excluded.created_at
+                        WHERE rank_votes.direction<>excluded.direction''',(user,cert_id,direction,rank,int(time.time())))
                 db.commit()
-                return self.reply(200,dict(direction=saved,accepted=bool(result.rowcount)))
+                return self.reply(200,dict(direction=direction,accepted=bool(result.rowcount)))
             if path=='/api/rank-report':
                 if not rank_admin(db,user):return self.reply(403,{'error':'Rank feedback is restricted to administrators.'})
                 rows=db.execute('SELECT cert_id,SUM(direction=1),SUM(direction=-1),MIN(rank_at_vote),MAX(rank_at_vote) FROM rank_votes GROUP BY cert_id').fetchall()

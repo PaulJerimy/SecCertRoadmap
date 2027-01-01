@@ -5,7 +5,7 @@ for(const folder of ['public','wordpress']){
   assert.equal(html.match(/id="pj-bar"/g).length,1);
   for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1],{filename:file});
   assert(!html.includes("const key='pj-plan:v1:'"));
-  assert.equal(html.includes('pjRankVote(body,cert)'),file==='roadmapDRAFt.html'||file==='curated-wordpress.html');
+  assert.equal(html.includes('pjRankVote(panel,cert)'),file==='roadmapDRAFt.html'||file==='curated-wordpress.html');
   if(file.startsWith('profile.'))assert(html.includes('profilePage('));
   else if(file.startsWith('profile-'))assert(html.includes('profilePage('));
   else assert(html.includes('pjStore.getItem'));

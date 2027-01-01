@@ -1,2 +1,39 @@
-#scr-details .pj-rank-feedback{margin:8px 0;padding:8px 10px;border:1px solid #b8cdd8;border-radius:5px;background:#eef5f8;color:#17394c;line-height:1.35;font-size:12px}
-#scr-details .pj-rank-feedback strong{font-size:12px;display:block}#scr-details .pj-rank-feedback p{margin:4px 0;font-size:12px}#scr-details .pj-rank-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}#scr-details .pj-rank-actions button{position:static;float:none;font:inherit;font-weight:700;background:#fff;color:#16394c;border:1px solid #86a6b7;border-radius:4px;padding:5px 9px;cursor:pointer}#scr-details .pj-rank-actions button:hover{background:#dcebf2}#scr-details .pj-rank-actions button:disabled{opacity:.6;cursor:wait}#scr-details .pj-rank-message:empty{display:none}
+/* A separate, compact voting column alongside the certification notes. */
+#scr-details.pj-has-rank-vote:not(.scr-list):not([hidden]){
+ grid-template-columns:minmax(140px,.85fr) minmax(142px,.85fr) minmax(0,3.8fr) minmax(108px,auto);
+ grid-template-areas:"identity price body rank" "identity provider body rank"
+}
+#scr-details>.pj-rank-feedback{grid-area:rank;align-self:start;min-width:0;max-width:152px;box-sizing:border-box;padding:8px 0;text-align:center;font:12px/1.35 system-ui;color:var(--ink)}
+#scr-details .pj-rank-feedback strong{display:block;font:700 13px/1.3 system-ui;color:inherit}
+body.pj-roadmap-dark #scr-details>.pj-rank-feedback{color:#f3f6fa!important}
+#scr-details .pj-rank-subtitle{margin:4px 0 8px;font-size:11px;line-height:1.3}
+#scr-details .pj-rank-actions{display:flex;justify-content:center;gap:6px}
+#scr-details .pj-rank-actions button{position:static;float:none;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0;border:1px solid #8da4b5;border-radius:6px;background:var(--wash);color:var(--ink);font:700 23px/1 system-ui;cursor:pointer}
+#scr-details .pj-rank-actions button:hover{outline:2px solid #54788d;outline-offset:-2px}
+#scr-details .pj-rank-actions button[aria-pressed="true"]{background:#176478!important;color:white!important;border-color:#176478!important;box-shadow:inset 0 0 0 2px #ffffff99}
+#scr-details .pj-rank-actions button:focus-visible{outline:3px solid #d69f34;outline-offset:2px}
+#scr-details .pj-rank-actions button:disabled{opacity:.65;cursor:wait}
+#scr-details .pj-rank-message{margin:5px 0 0;font-size:11px;overflow-wrap:anywhere}
+#scr-details .pj-rank-message:empty{display:none}
+@media(min-width:600px) and (max-width:900px) and (min-height:541px){
+ #scr-details.pj-has-rank-vote:not(.scr-list):not([hidden]){
+  grid-template-columns:minmax(140px,1fr) minmax(0,2.5fr) 108px;
+  grid-template-areas:"identity body rank" "price body rank" "provider body rank"
+ }
+}
+@media(max-width:599px) and (min-height:541px){
+ #scr-details.pj-has-rank-vote:not(.scr-list):not([hidden]){
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 56px 44px;
+  grid-template-areas:"identity price price close" "identity provider provider ." "body body rank rank"
+ }
+ #scr-details.pj-has-rank-vote>.scr-details-close{justify-self:end}
+ #scr-details>.pj-rank-feedback{padding:6px 0}
+ #scr-details .pj-rank-actions{gap:4px}
+}
+@media(max-width:1100px) and (max-height:540px){
+ #scr-details.pj-has-rank-vote:not(.scr-list):not([hidden]){
+  grid-template-columns:minmax(102px,.8fr) minmax(105px,.85fr) minmax(0,2.7fr) 108px;
+  grid-template-areas:"identity price body rank" "identity provider body rank"
+ }
+ #scr-details>.pj-rank-feedback{padding:2px 0}
+}

@@ -1,27 +1,39 @@
-// One permanent vote per account and certification. Server owns the vote record.
+// One current vote per account and certification; clicking the selected arrow retracts it.
 function pjRankFeedback(api,session,votes){
     const choices=new Map(Object.entries(votes||{})),pending=new Set();let current=null;
     function render(parent,cert){
-        const id=String(cert.id),root=add(parent,'section','','pj-rank-feedback');root.setAttribute('aria-label','Roadmap rank feedback');current={root,id};
-        draw(root,id);
-    }
-    function draw(root,id,message=''){
-        root.replaceChildren();add(root,'strong','Does this certification belong at this rank?');
-        const saved=choices.get(id),waiting=pending.has(id);
-        if(saved===1||saved===-1){const note=add(root,'p',`Your vote: ${saved===1?'Higher rank':'Lower rank'}.`);note.setAttribute('role','status');return}
-        add(root,'p','Vote once to suggest a higher (harder) or lower (easier) placement.');
+        const id=String(cert.id),root=add(parent,'section','','pj-rank-feedback');
+        root.setAttribute('aria-label','Roadmap rank feedback');
+        add(root,'strong','Rank feedback');
+        add(root,'p','Suggest a rank change','pj-rank-subtitle');
         const row=add(root,'div','','pj-rank-actions');
-        const high=button(row,'Higher rank',()=>vote(1)),low=button(row,'Lower rank',()=>vote(-1));
-        high.disabled=low.disabled=waiting;const status=add(root,'p',waiting?'Saving vote...':message,'pj-rank-message');status.setAttribute('role','status');
-        async function vote(direction){
-            if(pending.has(id)||choices.has(id))return;
-            if(!confirm(`Vote for a ${direction===1?'higher':'lower'} rank? You can only vote once for this certification.`))return;
-            pending.add(id);draw(root,id);
-            let error='';
-            try{const result=await api.rankVote({session,certId:id,direction});if(result.direction!==1&&result.direction!==-1)throw Error('Invalid vote response. Reload to check your vote.');choices.set(id,result.direction)}
-            catch(e){error=e.message||'Vote could not be saved. Try again.'}
-            finally{pending.delete(id);if(current?.id===id)draw(current.root,id,error)}
+        const high=button(row,'▲',()=>vote(id,1)),low=button(row,'▼',()=>vote(id,-1));
+        const status=add(root,'p','','pj-rank-message');status.setAttribute('role','status');
+        current={root,id,high,low,status};
+        draw(current);
+    }
+    function draw(view,message=''){
+        const {id,root,high,low,status}=view,saved=choices.get(id)||0,waiting=pending.has(id);
+        for(const [control,direction] of [[high,1],[low,-1]]){
+            const active=saved===direction,placement=direction===1?'higher (harder)':'lower (easier)';
+            const description=active?'Retract your vote for a '+placement+' rank.':'Suggest a '+placement+' rank.'+(saved?' This replaces your current vote.':'');
+            control.title=description;control.setAttribute('aria-label',description);
+            control.setAttribute('aria-pressed',String(active));control.disabled=waiting;
         }
+        root.setAttribute('aria-busy',String(waiting));
+        status.textContent=waiting?'Saving…':message;
+    }
+    async function vote(id,direction){
+        if(pending.has(id))return;
+        const desired=choices.get(id)===direction?0:direction;
+        pending.add(id);if(current?.id===id)draw(current);
+        let error='';
+        try{
+            const result=await api.rankVote({session,certId:id,direction:desired});
+            if(![-1,0,1].includes(result.direction))throw Error('Invalid vote response. Reload to check your vote.');
+            if(result.direction===0)choices.delete(id);else choices.set(id,result.direction);
+        }catch(e){error=e.message||'Vote could not be saved. Try again.'}
+        finally{pending.delete(id);if(current?.id===id)draw(current,error)}
     }
     return render;
 }

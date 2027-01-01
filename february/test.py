@@ -34,8 +34,13 @@ def check(port):
     call('rank-vote',first,dict(vote,direction=2),400)
     call('rank-vote',first,dict(vote,direction=True),400)
     assert call('rank-vote',first,vote)[0]==dict(direction=1,accepted=True)
-    assert call('rank-vote',first,dict(vote,direction=-1))[0]==dict(direction=1,accepted=False)
-    assert call('profile',first)[0]['rankVotes']=={'1':1}
+    assert call('rank-vote',first,vote)[0]==dict(direction=1,accepted=False)
+    assert call('rank-vote',first,dict(vote,direction=-1))[0]==dict(direction=-1,accepted=True)
+    assert call('profile',first)[0]['rankVotes']=={'1':-1}
+    assert call('rank-vote',first,dict(vote,direction=0))[0]==dict(direction=0,accepted=True)
+    assert call('rank-vote',first,dict(vote,direction=0))[0]==dict(direction=0,accepted=False)
+    assert call('profile',first)[0]['rankVotes']=={}
+    assert call('rank-vote',first,vote)[0]==dict(direction=1,accepted=True)
     call('rank-report',first,dict(session=session),403)
     server.set_rank_admin('alice')
     assert call('profile',first)[0]['rankAdmin']
@@ -58,6 +63,19 @@ def check(port):
     call('rank-report',second,dict(session=bob_session),403)
     result=call('rank-report',first,dict(session=session))[0]['rows'][0]
     assert result['higher']==result['lower']==1 and result['minRank']==server.rank_catalog()['1']['row']
+    assert call('rank-vote',first,dict(vote,direction=-1))[0]==dict(direction=-1,accepted=True)
+    result=call('rank-report',first,dict(session=session))[0]['rows'][0]
+    assert result['higher']==0 and result['lower']==2
+    assert call('rank-vote',first,dict(vote,direction=0))[0]==dict(direction=0,accepted=True)
+    result=call('rank-report',first,dict(session=session))[0]['rows'][0]
+    assert result['higher']==0 and result['lower']==1
+    assert call('profile',second)[0]['rankVotes']=={'1':-1}
+    # Concurrent opposite requests still leave at most one row for the account.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda d:call('rank-vote',first,dict(vote,direction=d))[0],(-1,1)))
+    with server.closing(server.sqlite3.connect(server.DB)) as db:
+        assert db.execute("SELECT COUNT(*) FROM rank_votes WHERE name='alice' AND cert_id='1'").fetchone()[0]==1
+    call('rank-vote',first,vote)
     call('save',second,body,401)
     call('logout',first,{'logout':True})
     call('save',first,body,401)
@@ -92,7 +110,7 @@ def check(port):
     assert not call('profile',fresh)[0]['rankVotes'] and not call('profile',fresh)[0]['rankAdmin']
     with server.closing(server.sqlite3.connect(server.DB)) as db:
         assert db.execute('SELECT name,direction FROM rank_votes').fetchall()==[('bob',-1)]
-    print('PASS: authenticated immutable rank voting, independent accounts, validation, restricted tally and deletion')
+    print('PASS: authenticated unique and editable rank voting, independent accounts, validation, restricted tally and deletion')
     print('PASS: login, logout, isolation, origin, stale saves, persistence, profile settings, password rotation, session revocation and account deletion',flush=True)
 
 if __name__=='__main__':
