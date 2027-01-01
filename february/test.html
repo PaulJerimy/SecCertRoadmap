@@ -20,7 +20,11 @@ async function run(){
  if(!btn('Sign in')){[...frame.contentDocument.querySelectorAll('#pj-bar button')].find(b=>b.textContent.startsWith('My roadmaps')).click();btn('Sign out').click();await until(()=>btn('Sign in'))}
  btn('Sign in').click();btn('Create profile').click();
  $('#pj-panel input').value=name;$('#pj-panel input[type=password]').value='local-preview-password';
- $('#pj-panel form').requestSubmit();await until(()=>btn('Saved views')&&!btn('Sign in'));
+ $('#pj-panel input[type=email]').value=name+'@example.test';await until(()=>$('#pj-panel').textContent.includes('simulated Turnstile'));
+ $('#pj-panel form').requestSubmit();await until(()=>btn('Verify email'));
+ const code=(await (await fetch('/test-code',{headers:{'X-Test-User':name}})).json()).code;
+ $('#profile-content input[autocomplete=one-time-code]').value=code;$('#profile-content input[autocomplete=one-time-code]').form.requestSubmit();await until(()=>btn('Custom roadmaps'));
+ await go('roadmapDRAFt');
  $('#scr-currency').value='GBP';$('#scr-query').value='Azure';$('#scr-view-toggle').click();
  btn('Saved views').click();$('#pj-panel input').value='Test view';$('#pj-panel form').requestSubmit();await saved();
  await go('roadmapDRAFt');btn('Saved views').click();btn('Test view').click();

@@ -1,8 +1,13 @@
 import server, tempfile, threading, json, urllib.request, urllib.error
 from pathlib import Path
 
+codes={}
+server.security.deliver=lambda name,code:codes.__setitem__(name,code)
+
 class TestHandler(server.Handler):
     def do_GET(self):
+        if self.path=='/test-code':
+            return self.reply(200,{'code':codes.get(self.headers.get('X-Test-User'),'')})
         if self.path=='/test':
             return self.reply(200,Path('test.html').read_bytes())
         super().do_GET()
@@ -22,9 +27,15 @@ def check(port):
             assert 'id="pj-bar"' in html and 'pjStart(' in html
     with urllib.request.urlopen(root+'/profile.html',timeout=5) as response:
         assert 'id="pj-profile"' in response.read().decode()
-    a={'name':'alice','password':'test-password-1'}
+    a={'name':'alice','password':'test-password-1','email':'alice@example.test','turnstileToken':'local-preview'}
     _,first=call('register',data=a)
     session=call('profile',first)[0]['session']
+    assert not call('profile',first)[0]['account']['emailVerified']
+    call('save',first,dict(session=session,key='plan',version=0,value='{}'),403)
+    call('email-verify',first,dict(session=session,code='wrong'),400)
+    call('email-verify',first,dict(session=session,code=codes['alice']))
+    call('email-verify',first,dict(session=session,code=codes['alice']),400)
+    assert call('profile',first)[0]['account']['emailVerified']
     assert call('profile')[0]['rankVotes']=={} and not call('profile')[0]['rankAdmin']
     vote=dict(session=session,certId='1',direction=1)
     call('rank-vote',data=vote,status=401)
@@ -46,14 +57,16 @@ def check(port):
     assert call('profile',first)[0]['rankAdmin']
     assert call('rank-report',first,dict(session=session))[0]['rows'][0]['higher']==1
     for key in server.KEYS:
-        body=dict(session=session,key=key,version=0,value='{}')
+        value='[]' if key in ('personal:versions','views0','views3') else '[null,null,null,null,null]' if key=='editor:versions' else 'dark' if key=='editor:theme' else '{}'
+        body=dict(session=session,key=key,version=0,value=value)
         call('save',first,body,403,'http://example.org')
         call('save',first,body)
         call('save',first,body,409)
-        call('save',first,dict(body,version=1,value='updated'))
-    _,second=call('register',data=dict(a,name='bob'))
+        call('save',first,dict(body,version=1))
+    _,second=call('register',data=dict(a,name='bob',email='bob@example.test'))
     assert not call('profile',second)[0]['records']
     bob_session=call('profile',second)[0]['session']
+    call('email-verify',second,dict(session=bob_session,code=codes['bob']))
     assert not call('profile',second)[0]['rankVotes']
     call('rank-vote',second,dict(vote,direction=-1),401)
     from concurrent.futures import ThreadPoolExecutor
@@ -63,6 +76,8 @@ def check(port):
     call('rank-report',second,dict(session=bob_session),403)
     result=call('rank-report',first,dict(session=session))[0]['rows'][0]
     assert result['higher']==result['lower']==1 and result['minRank']==server.rank_catalog()['1']['row']
+    call('rank-vote',first,dict(vote,direction=-1),429)
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:db.execute("DELETE FROM rate_events WHERE bucket='vote:alice'")
     assert call('rank-vote',first,dict(vote,direction=-1))[0]==dict(direction=-1,accepted=True)
     result=call('rank-report',first,dict(session=session))[0]['rows'][0]
     assert result['higher']==0 and result['lower']==2
@@ -83,8 +98,21 @@ def check(port):
     _,new=call('login',data=a)
     assert call('profile',new)[0]['rankVotes']=={'1':1}
     records=call('profile',new)[0]['records']
-    assert set(records)==server.KEYS and all(v['value']=='updated' for v in records.values())
+    assert set(records)==server.KEYS and all(v['version']==2 for v in records.values())
     state=call('profile',new)[0];session=state['session']
+    def save_limit(key,value,version=2,status=200):
+        return call('save',new,dict(session=session,key=key,value=json.dumps(value),version=version),status)
+    save_limit('personal:versions',[{}]*6,status=409)
+    save_limit('personal:versions',[{}]*5)
+    save_limit('views0',[{}]*3,status=429)
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:db.execute("DELETE FROM rate_events WHERE bucket='save:alice'")
+    save_limit('views0',[{}]*3)
+    save_limit('views3',[{}]*3,status=409)
+    save_limit('views3',[{}]*2)
+    save_limit('plan',{'payload':'x'*(3*1024*1024)})
+    save_limit('editor',{'payload':'x'*(3*1024*1024)},status=409)
+    records=call('profile',new)[0]['records']
+    assert call('profile',new)[0]['quotas']['usedBytes']<=5*1024*1024
     call('account',new,dict(session=session,displayName='Alice Test',email='alice@example.test'))
     assert call('profile',new)[0]['account']['displayName']=='Alice Test'
     assert call('profile',second)[0]['account']['displayName']=='bob'
@@ -106,10 +134,20 @@ def check(port):
     assert call('profile',rotated)[0]['user'] is None
     assert call('profile',second)[0]['user']=='bob'
     _,fresh=call('register',data=a)
-    assert not call('profile',fresh)[0]['records'] and call('profile',fresh)[0]['account']['email']==''
+    call('register',data=dict(a,name='charlie',email='charlie@example.test'),status=429)
+    assert not call('profile',fresh)[0]['records'] and not call('profile',fresh)[0]['account']['emailVerified']
     assert not call('profile',fresh)[0]['rankVotes'] and not call('profile',fresh)[0]['rankAdmin']
     with server.closing(server.sqlite3.connect(server.DB)) as db:
         assert db.execute('SELECT name,direction FROM rank_votes').fetchall()==[('bob',-1)]
+    # Independent challenge and address tests, after exercising the registration ceiling.
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:db.execute('DELETE FROM rate_events')
+    call('register',data=dict(a,name='charlie',email='charlie@example.test',turnstileToken='bad'),status=403)
+    call('register',data=dict(a,name='charlie',email='BOB@example.test'),status=400)
+    call('email-request',second,dict(session=bob_session,email='bob-new@example.test',password=a['password']))
+    assert call('profile',second)[0]['account']['email']=='bob@example.test'
+    call('email-verify',second,dict(session=bob_session,code=codes['bob']))
+    assert call('profile',second)[0]['account']['email']=='bob-new@example.test'
+    print('PASS: challenge, email verification, unique addresses, email change, rate limiting, quotas')
     print('PASS: authenticated unique and editable rank voting, independent accounts, validation, restricted tally and deletion')
     print('PASS: login, logout, isolation, origin, stale saves, persistence, profile settings, password rotation, session revocation and account deletion',flush=True)
 
@@ -123,7 +161,9 @@ if __name__=='__main__':
             threading.Thread(target=http.serve_forever,daemon=True).start()
             check(http.server_port)
             if '--browser' in sys.argv:
+                with server.closing(server.sqlite3.connect(server.DB)) as db, db:db.execute('DELETE FROM rate_events')
                 print('Open http://127.0.0.1:8728/test and press Ctrl+C when finished.',flush=True)
                 try:threading.Event().wait()
                 except KeyboardInterrupt:pass
             http.shutdown()
+

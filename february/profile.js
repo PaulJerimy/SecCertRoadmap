@@ -45,9 +45,29 @@ function heading(title){
     add(panel,'h2',title).id='pj-title';
     if(!panel.open)panel.showModal();
 }
+// Local mode is explicitly a simulated challenge; a configured widget uses Cloudflare.
+function registrationFields(form){
+    const email=add(add(form,'label','Email address'),'input');
+    Object.assign(email,{type:'email',required:true,maxLength:254,autocomplete:'email'});
+    const challenge=add(form,'div','Loading registration challenge…');
+    let token='';
+    request('turnstile').then(async config=>{
+        challenge.textContent='';
+        if(config.local){token='local-preview';add(challenge,'p','Local preview: simulated Turnstile challenge.');return}
+        if(!config.siteKey)throw Error('Turnstile is not configured.');
+        if(!window.turnstile)await new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            script.onload=resolve;script.onerror=reject;document.head.append(script)
+        });
+        window.turnstile.ready(()=>window.turnstile.render(challenge,{sitekey:config.siteKey,action:'register',callback:t=>{token=t},'expired-callback':()=>{token=''},'error-callback':()=>{token=''}}));
+    }).catch(()=>{challenge.textContent='Registration challenge unavailable. Reload to retry.'});
+    return {payload:()=>{if(!token)throw Error('Complete the registration challenge.');return {email:email.value,turnstileToken:token}},reset:()=>{if(window.turnstile){window.turnstile.reset(challenge);token=''}}};
+}
 async function pjStart(page,api,initialize){
     if(!api)throw Error('WordPress profile adapter missing.');
-    const {user,records,session,rankVotes}=await api.load();
+    const {user:signedIn,records,session,rankVotes,account,quotas}=await api.load();
+    const user=account?.emailVerified===false?null:signedIn;
     const site=location.pathname.match(/^\/staging\/\d+/)?.[0]||'main';
     function guestKey(key){
         if(key==='plan')return 'pj-plan:v1:'+site;
@@ -61,7 +81,7 @@ async function pjStart(page,api,initialize){
         delete state.dataset.error;
         state.textContent=message;
     }
-    function ready(){status(user?'Saved to profile':'Guest · Saved in this browser')}
+    function ready(){status(signedIn&&!user?'Verify email in My profile':user?'Saved to profile':'Guest · Saved in this browser')}
     ready();
     async function flush(){
         if(running||!pending.size)return;
@@ -113,14 +133,15 @@ async function pjStart(page,api,initialize){
         Object.assign(name,{required:true,autocomplete:'username',name:'username',minLength:3,maxLength:32,pattern:'[A-Za-z0-9_]{3,32}',title:'3–32 letters, numbers or underscores'});
         const pass=add(add(form,'label','Password · 12 or more characters'),'input');
         Object.assign(pass,{required:true,type:'password',name:'password',minLength:12,maxLength:128,autocomplete:register?'new-password':'current-password'});
+        const registration=register?registrationFields(form):null;
         const error=add(form,'div');error.role='alert';
         const row=add(form,'div','','pj-row');
         const submit=add(row,'button',register?'Create profile':'Sign in','pj-primary');
         button(row,register?'Use existing profile':'Create profile',()=>login(!register));
         form.onsubmit=async e=>{
             e.preventDefault();submit.disabled=true;
-            try{await api.auth(register?'register':'login',{name:name.value,password:pass.value});changed()}
-            catch(err){error.textContent=err.message;submit.disabled=false}
+            try{await api.auth(register?'register':'login',{name:name.value,password:pass.value,...(registration?registration.payload():{})});if(register){location.assign(api.profileUrl);return}changed()}
+            catch(err){registration?.reset();error.textContent=err.message;submit.disabled=false}
         };
         name.focus();
     }
@@ -144,7 +165,8 @@ async function pjStart(page,api,initialize){
             });
         }
         const row=add(panel,'div','','pj-row');
-        if(!user)button(row,'Sign in',()=>login(),'pj-primary');
+        if(signedIn&&!user)button(row,'Verify email',()=>location.assign(api.profileUrl),'pj-primary');
+        if(!signedIn)button(row,'Sign in',()=>login(),'pj-primary');
         else button(row,'Sign out',async()=>{
             if(pending.size&&!confirm('Discard pending changes and sign out?'))return;
             try{await api.logout();pending.clear();changed()}catch(e){pjFailure(e);panel.close()}
@@ -164,6 +186,10 @@ async function pjStart(page,api,initialize){
             const label=name.value.trim();
             if(!label)return;
             const index=list.findIndex(v=>v.label===label);
+            if(index<0&&user){
+                const other=JSON.parse(records[page===0?'views3':'views0']?.value||'[]');
+                if(list.length+other.length>=(quotas?.views??5)){alert('Saved view limit reached. Delete a saved view first.');return}
+            }
             if(index>=0&&!confirm('Replace this saved view?'))return;
             list[index<0?list.length:index]={label,value:capture()};
             store.setItem(key,JSON.stringify(list));views();
@@ -182,6 +208,6 @@ async function pjStart(page,api,initialize){
     panel.addEventListener('keydown',e=>e.stopPropagation());
     button(bar,user?'My roadmaps · '+user:'My roadmaps',profile);
     button(bar,'My profile',()=>location.assign(api.profileUrl||'../profile/'));
-    if(!user)button(bar,'Sign in',()=>login(),'pj-primary');
+    if(!signedIn)button(bar,'Sign in',()=>login(),'pj-primary');
     initialize(store,(get,set)=>{capture=get;restore=set;button(bar,'Saved views',views)},page===0&&user&&typeof api.rankVote==='function'&&typeof pjRankFeedback==='function'?pjRankFeedback(api,session,rankVotes):null);
 }

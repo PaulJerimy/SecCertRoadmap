@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from functools import lru_cache
 from contextlib import closing
+import security
 from build import ROOT, PAGES, build, load_catalog
 
 DB = Path(os.environ.get('LOCALAPPDATA',Path.home()))/'PaulJerimy'/'february.sqlite'
@@ -39,6 +40,9 @@ def setup():
         CREATE INDEX IF NOT EXISTS rank_votes_cert ON rank_votes(cert_id);
         CREATE TABLE IF NOT EXISTS rank_admins(name TEXT PRIMARY KEY);
         """)
+        security.setup(db)
+        security.cleanup(db)
+        db.commit()
 
 def digest(password,salt):
     return hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=2,maxmem=67108864)
@@ -71,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             page=path[1:]
             if page in [p+'.html' for p in PAGES]+['profile.html']:
                 return self.reply(200,(ROOT/'public'/page).read_bytes())
+            if path=='/api/turnstile':return self.reply(200,security.config())
             if path!='/api/profile':
                 return self.reply(404,{'error':'Unknown page'})
             fields={}
@@ -90,6 +95,26 @@ class Handler(BaseHTTPRequestHandler):
         sid=hashlib.sha256(token.encode()).hexdigest()
         with closing(sqlite3.connect(DB)) as db:
             if self.command=='POST':
+                # Charge attempts even when an action fails; never trust forwarded IP headers.
+                db.execute('BEGIN IMMEDIATE')
+                ip=self.client_address[0]
+                actor=db.execute('SELECT name FROM sessions WHERE token=? AND expiry>?',(sid,time.time())).fetchone()
+                name=actor[0] if actor else None
+                rules=[('ip:'+ip,120,60)]
+                if path=='/api/register':rules.append(('register:'+ip,3,3600))
+                if path=='/api/login':rules.append(('login:'+ip,30,900))
+                if name:
+                    if path=='/api/save':rules.append(('save:'+name,30,60))
+                    if path=='/api/rank-vote':rules.append(('vote:'+name,10,60))
+                    if path in ('/api/email-request','/api/email-verify'):rules.append((path+':'+name,3 if path.endswith('request') else 10,3600))
+                    if path=='/api/email-request':rules.append(('mail:global',100,3600))
+                    if path in ('/api/password','/api/revoke-sessions','/api/delete-account'):rules.append(('password:'+name,5,900))
+                if path=='/api/register':rules.append(('mail:global',100,3600))
+                allowed=security.rate(db,rules)
+                db.commit()
+                if not allowed:return self.reply(429,{'error':'Too many attempts. Please try again later.'})
+                if path=='/api/register' and not security.turnstile(fields.get('turnstileToken')):
+                    return self.reply(403,{'error':'Complete the verification challenge.'})
                 # Keep session validation and mutation in one transaction. A revoked
                 # session must not write records after an account is deleted.
                 db.execute('BEGIN IMMEDIATE')
@@ -99,11 +124,13 @@ class Handler(BaseHTTPRequestHandler):
                 rows=db.execute('SELECT k,value,version FROM records WHERE name=?',(user,))
                 settings=db.execute('SELECT display_name,email FROM account_settings WHERE name=?',(user,)).fetchone()
                 count=db.execute('SELECT COUNT(*) FROM sessions WHERE name=? AND expiry>?',(user,time.time())).fetchone()[0]
+                verified=security.verified(db,user)
+                pending=db.execute('SELECT email FROM email_pending WHERE name=? AND expiry>?',(user,time.time())).fetchone()
                 return self.reply(200,dict(user=user,session=sid if user else None,
-                    account=dict(displayName=settings[0] if settings else user,email=settings[1] if settings else '',sessions=count) if user else None,
+                    account=dict(displayName=settings[0] if settings else user,email=verified[0] if verified else (pending[0] if pending else (settings[1] if settings else '')),emailVerified=bool(verified),pendingEmail=pending[0] if pending else '',sessions=count) if user else None,
                     records={k:dict(value=v,version=n) for k,v,n in rows},
                     rankVotes={c:d for c,d in db.execute('SELECT cert_id,direction FROM rank_votes WHERE name=?',(user,))} if user else {},
-                    rankAdmin=rank_admin(db,user)))
+                    rankAdmin=rank_admin(db,user),quotas=security.quotas(db,user)))
             if path=='/api/logout':
                 db.execute('DELETE FROM sessions WHERE token=?',(sid,))
                 db.commit()
@@ -114,24 +141,63 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(400,{'error':'Check username and password length.'})
                 name=name.lower()
                 if path=='/api/register':
+                    security.cleanup(db)
+                    email=security.normalize(fields.get('email'))
+                    if not email or security.taken(db,name,email):return self.reply(400,{'error':'Enter an available email address.'})
                     salt=secrets.token_bytes(16)
                     try:db.execute('INSERT INTO users VALUES(?,?,?)',(name,salt,digest(password,salt)))
                     except sqlite3.IntegrityError:return self.reply(409,{'error':'Username taken.'})
+                    db.execute('INSERT INTO created_accounts VALUES(?,?)',(name,int(time.time())))
+                    code=security.issue(db,name,email)
                 else:
+                    bucket='failed-login:'+name
+                    if db.execute('SELECT COUNT(*) FROM rate_events WHERE bucket=? AND stamp>?',(bucket,time.time()-900)).fetchone()[0]>=5:
+                        return self.reply(429,{'error':'Too many attempts. Please try again later.'})
                     row=db.execute('SELECT salt,digest FROM users WHERE name=?',(name,)).fetchone()
                     if not row or not hmac.compare_digest(row[1],digest(password,row[0])):
+                        security.rate(db,[(bucket,5,900)])
+                        db.commit()
                         return self.reply(401,{'error':'Incorrect username or password.'})
                 token=secrets.token_urlsafe(32)
                 db.execute('DELETE FROM sessions WHERE token=? OR expiry<=?',(sid,time.time()))
                 db.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),name,time.time()+28800))
                 db.commit()
+                if path=='/api/register':security.deliver(name,code)
                 return self.reply(200,{},token)
             if not user or sid!=fields.get('session'):
                 return self.reply(401,{'error':'Session changed. Export pending edits and reload.'})
+            verified=security.verified(db,user)
+            if path=='/api/email-request':
+                email=security.normalize(fields.get('email'))
+                if not email:return self.reply(400,{'error':'Enter a valid email address.'})
+                if verified:
+                    password=fields.get('password')
+                    row=db.execute('SELECT salt,digest FROM users WHERE name=?',(user,)).fetchone()
+                    if not isinstance(password,str) or not 12<=len(password)<=128 or not hmac.compare_digest(row[1],digest(password,row[0])):
+                        return self.reply(401,{'error':'Enter your current password.'})
+                if security.taken(db,user,email):return self.reply(400,{'error':'Enter an available email address.'})
+                code=security.issue(db,user,email)
+                db.commit()
+                security.deliver(user,code)
+                return self.reply(200,{})
+            if path=='/api/email-verify':
+                code=fields.get('code')
+                pending=db.execute('SELECT email,token FROM email_pending WHERE name=? AND expiry>?',(user,time.time())).fetchone()
+                if not pending or not isinstance(code,str) or len(code)>128 or not hmac.compare_digest(pending[1],hashlib.sha256(code.encode()).hexdigest()):
+                    return self.reply(400,{'error':'Invalid or expired verification code.'})
+                if security.taken(db,user,pending[0]):return self.reply(409,{'error':'Email is unavailable.'})
+                db.execute('INSERT OR REPLACE INTO verified_emails VALUES(?,?)',(user,pending[0]))
+                db.execute('DELETE FROM email_pending WHERE name=?',(user,))
+                db.commit()
+                return self.reply(200,{})
+            if path in ('/api/save','/api/rank-vote') and not verified:
+                return self.reply(403,{'error':'Verify your email in your profile first.'})
             if path=='/api/rank-vote':
                 cert_id,direction=fields.get('certId'),fields.get('direction')
                 if not isinstance(cert_id,str) or cert_id not in rank_catalog() or type(direction)!=int or direction not in (-1,0,1):
                     return self.reply(400,{'error':'Choose a valid certification and rank direction.'})
+                if direction and not db.execute('SELECT 1 FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id)).fetchone():
+                    if not security.rate(db,[('new-vote:'+user,30,86400)]):return self.reply(429,{'error':'Daily voting limit reached.'})
                 if direction==0:
                     result=db.execute('DELETE FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id))
                 else:
@@ -148,10 +214,10 @@ class Handler(BaseHTTPRequestHandler):
                 rows=db.execute('SELECT cert_id,SUM(direction=1),SUM(direction=-1),MIN(rank_at_vote),MAX(rank_at_vote) FROM rank_votes GROUP BY cert_id').fetchall()
                 return self.reply(200,dict(rows=[dict(certId=c,higher=up,lower=down,minRank=lo,maxRank=hi) for c,up,down,lo,hi in rows]))
             if path=='/api/account':
-                display,email=fields.get('displayName'),fields.get('email')
-                if not isinstance(display,str) or not 1<=len(display.strip())<=80 or not isinstance(email,str) or len(email)>254 or (email and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email)):
-                    return self.reply(400,{'error':'Enter a display name and a valid email address, or leave email empty.'})
-                db.execute('INSERT OR REPLACE INTO account_settings VALUES(?,?,?)',(user,display.strip(),email.strip()))
+                display=fields.get('displayName')
+                if not isinstance(display,str) or not 1<=len(display.strip())<=80:
+                    return self.reply(400,{'error':'Enter a display name.'})
+                db.execute('INSERT INTO account_settings VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET display_name=excluded.display_name',(user,display.strip(),''))
                 db.commit()
                 return self.reply(200,{})
             if path in ('/api/password','/api/revoke-sessions','/api/delete-account'):
@@ -177,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,{})
                 if fields.get('confirmation')!=user:
                     return self.reply(400,{'error':'Type your username to confirm deletion.'})
-                for table in ('records','sessions','account_settings','rank_votes','rank_admins','users'):
+                for table in ('records','sessions','account_settings','rank_votes','rank_admins','users',*security.TABLES):
                     db.execute(f'DELETE FROM {table} WHERE name=?',(user,))
                 db.commit()
                 return self.reply(200,{},'')
@@ -185,6 +251,8 @@ class Handler(BaseHTTPRequestHandler):
             key,value,version=fields.get('key'),fields.get('value'),fields.get('version')
             if not isinstance(key,str) or key not in KEYS or (value is not None and not isinstance(value,str)) or type(version)!=int or not 0<=version<2**53:
                 return self.reply(400,{'error':'Invalid save.'})
+            problem=security.check_save(db,user,key,value)
+            if problem:return self.reply(409,{'error':problem})
             if version==0:
                 result=db.execute('INSERT OR IGNORE INTO records VALUES(?,?,?,1)',(user,key,value))
             else:
