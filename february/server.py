@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from functools import lru_cache
 from contextlib import closing
-import security, roles
+import security, roles, community
 from build import ROOT, PAGES, build, load_catalog
 
 DB = Path(os.environ.get('LOCALAPPDATA',Path.home()))/'PaulJerimy'/'february.sqlite'
@@ -44,6 +44,7 @@ def setup():
         """)
         security.setup(db)
         roles.setup(db)
+        community.setup(db)
         security.cleanup(db)
         db.commit()
 
@@ -110,6 +111,10 @@ class Handler(BaseHTTPRequestHandler):
                     if path in ('/api/role-lookup','/api/role-change'):rules.append(('roles:'+name,15,60))
                     if path=='/api/save':rules.append(('save:'+name,30,60))
                     if path=='/api/rank-vote':rules.append(('vote:'+name,10,60))
+                    if path.startswith('/api/community-'):
+                        rules.append(('community:'+name,30,60))
+                        if path=='/api/community-report':rules.append(('community-report:'+name,5,86400))
+                        if path=='/api/community-vote':rules.append(('community-vote:'+name,30,86400))
                     if path in ('/api/email-request','/api/email-verify'):rules.append((path+':'+name,3 if path.endswith('request') else 10,3600))
                     if path=='/api/email-request':rules.append(('mail:global',100,3600))
                     if path in ('/api/password','/api/revoke-sessions','/api/delete-account'):rules.append(('password:'+name,5,900))
@@ -126,6 +131,12 @@ class Handler(BaseHTTPRequestHandler):
             userrow=db.execute('SELECT name FROM sessions WHERE token=? AND expiry>?',(sid,time.time())).fetchone()
             user=userrow[0] if userrow else None
             if path=='/api/profile' and self.command=='GET':
+                if user and security.verified(db,user):
+                    db.execute('BEGIN IMMEDIATE')
+                    active=db.execute('SELECT name FROM sessions WHERE token=? AND expiry>?',(sid,time.time())).fetchone()
+                    if active and security.verified(db,user):community.credit(db,user)
+                    else:user=None
+                    db.commit()
                 rows=db.execute('SELECT k,value,version FROM records WHERE name=?',(user,))
                 settings=db.execute('SELECT display_name,email FROM account_settings WHERE name=?',(user,)).fetchone()
                 count=db.execute('SELECT COUNT(*) FROM sessions WHERE name=? AND expiry>?',(user,time.time())).fetchone()[0]
@@ -135,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
                     account=dict(displayName=settings[0] if settings else user,email=verified[0] if verified else (pending[0] if pending else (settings[1] if settings else '')),emailVerified=bool(verified),pendingEmail=pending[0] if pending else '',sessions=count) if user else None,
                     records={k:dict(value=v,version=n) for k,v,n in rows},
                     rankVotes={c:d for c,d in db.execute('SELECT cert_id,direction FROM rank_votes WHERE name=?',(user,))} if user else {},
-                    rankAdmin=rank_admin(db,user),quotas=security.quotas(db,user),profileRank=roles.profile(db,user) if user else None,rankCatalog=roles.catalog()))
+                    rankAdmin=rank_admin(db,user),quotas=security.quotas(db,user),profileRank=roles.profile(db,user) if user else None,rankCatalog=roles.catalog(),contribution=community.progress(db,user) if user else None,publications=community.own_publications(db,user) if user else {}))
             if path=='/api/logout':
                 db.execute('DELETE FROM sessions WHERE token=?',(sid,))
                 db.commit()
@@ -166,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
                 token=secrets.token_urlsafe(32)
                 db.execute('DELETE FROM sessions WHERE token=? OR expiry<=?',(sid,time.time()))
                 db.execute('INSERT INTO sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),name,time.time()+28800))
+                if security.verified(db,name):community.credit(db,name)
                 db.commit()
                 if path=='/api/register':security.deliver(name,code)
                 return self.reply(200,{},token)
@@ -193,6 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                 if security.taken(db,user,pending[0]):return self.reply(409,{'error':'Email is unavailable.'})
                 db.execute('INSERT OR REPLACE INTO verified_emails VALUES(?,?)',(user,pending[0]))
                 db.execute('DELETE FROM email_pending WHERE name=?',(user,))
+                community.credit(db,user)
                 db.commit()
                 return self.reply(200,{})
             if path in ('/api/save','/api/rank-vote') and not verified:
@@ -201,6 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                 cert_id,direction=fields.get('certId'),fields.get('direction')
                 if not isinstance(cert_id,str) or cert_id not in rank_catalog() or type(direction)!=int or direction not in (-1,0,1):
                     return self.reply(400,{'error':'Choose a valid certification and rank direction.'})
+                if direction and roles.values(db,user)[0]<3:return self.reply(403,{'error':'Certification rank voting unlocks at Practitioner.'})
                 if direction and not db.execute('SELECT 1 FROM rank_votes WHERE name=? AND cert_id=?',(user,cert_id)).fetchone():
                     if not security.rate(db,[('new-vote:'+user,30,86400)]):return self.reply(429,{'error':'Daily voting limit reached.'})
                 if direction==0:
@@ -240,8 +254,57 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,dict(changed=changed,profileRank=roles.profile(db,target)))
             if path=='/api/rank-report':
                 if not rank_admin(db,user):return self.reply(403,{'error':'Rank feedback is restricted to administrators.'})
-                rows=db.execute('SELECT cert_id,SUM(direction=1),SUM(direction=-1),MIN(rank_at_vote),MAX(rank_at_vote) FROM rank_votes GROUP BY cert_id').fetchall()
+                rows=db.execute('''SELECT v.cert_id,SUM(CASE WHEN v.direction=1 THEN CASE WHEN r.rank=7 THEN 2 ELSE 1 END ELSE 0 END),
+                    SUM(CASE WHEN v.direction=-1 THEN CASE WHEN r.rank=7 THEN 2 ELSE 1 END ELSE 0 END),MIN(v.rank_at_vote),MAX(v.rank_at_vote)
+                    FROM rank_votes v JOIN profile_roles r ON r.name=v.name JOIN verified_emails e ON e.name=v.name WHERE r.rank>=3 GROUP BY v.cert_id''').fetchall()
                 return self.reply(200,dict(rows=[dict(certId=c,higher=up,lower=down,minRank=lo,maxRank=hi) for c,up,down,lo,hi in rows]))
+            if path.startswith('/api/community-'):
+                if not verified:return self.reply(403,{'error':'Verify your email first.'})
+                if path=='/api/community-list':
+                    offset=fields.get('offset',0)
+                    if type(offset)!=int or not 0<=offset<=10000:return self.reply(400,{'error':'Invalid page.'})
+                    return self.reply(200,dict(items=community.listing(db,user,offset)))
+                if path=='/api/community-reports':
+                    if not rank_admin(db,user):return self.reply(403,{'error':'Moderator access required.'})
+                    rows=db.execute('''SELECT p.id,p.title,p.owner,p.hidden,p.published,COUNT(r.reporter),GROUP_CONCAT(DISTINCT r.reason)
+                        FROM community_reports r JOIN publications p ON p.id=r.item GROUP BY p.id ORDER BY COUNT(r.reporter) DESC,p.id LIMIT 100''').fetchall()
+                    return self.reply(200,dict(items=[dict(id=i,title=t,owner=o,hidden=bool(h),published=bool(p),reports=n,reasons=reason) for i,t,o,h,p,n,reason in rows]))
+                item=fields.get('itemId')
+                if not isinstance(item,str) or not re.fullmatch('[0-9a-f]{32}',item):return self.reply(400,{'error':'Invalid item.'})
+                if path=='/api/community-publish':
+                    if type(fields.get('publish'))!=bool:return self.reply(400,{'error':'Invalid publication request.'})
+                    try:
+                        if fields['publish']:community.publish(db,user,item)
+                        else:db.execute('UPDATE publications SET published=0 WHERE id=? AND owner=?',(item,user))
+                    except (ValueError,TypeError,RecursionError) as e:return self.reply(400,{'error':str(e)})
+                    db.commit()
+                    return self.reply(200,dict(publications=community.own_publications(db,user)))
+                publication=db.execute('SELECT owner,published,hidden FROM publications WHERE id=?',(item,)).fetchone()
+                if not publication:return self.reply(404,{'error':'Shared item not found.'})
+                if path=='/api/community-review':
+                    if not rank_admin(db,user):return self.reply(403,{'error':'Moderator access required.'})
+                    raw=db.execute('SELECT content FROM publications WHERE id=?',(item,)).fetchone()[0]
+                    return self.reply(200,dict(content=json.loads(raw)))
+                if path=='/api/community-moderate':
+                    if not rank_admin(db,user):return self.reply(403,{'error':'Moderator access required.'})
+                    if type(fields.get('hidden'))!=bool:return self.reply(400,{'error':'Invalid moderation action.'})
+                    db.execute('UPDATE publications SET hidden=? WHERE id=?',(int(fields['hidden']),item))
+                    db.commit();return self.reply(200,{})
+                if not publication[1] or publication[2]:return self.reply(404,{'error':'Shared item is unavailable.'})
+                if publication[0]==user:return self.reply(403,{'error':'You cannot vote on or report your own item.'})
+                if path=='/api/community-vote':
+                    vote=fields.get('vote')
+                    if type(vote)!=bool:return self.reply(400,{'error':'Invalid vote.'})
+                    if vote:db.execute('INSERT OR IGNORE INTO community_votes VALUES(?,?)',(item,user))
+                    else:db.execute('DELETE FROM community_votes WHERE item=? AND voter=?',(item,user))
+                    db.commit()
+                    return self.reply(200,dict(voted=vote,upvotes=db.execute('SELECT COUNT(*) FROM community_votes WHERE item=?',(item,)).fetchone()[0]))
+                if path=='/api/community-report':
+                    reason=fields.get('reason')
+                    if reason not in ('Incorrect information','Spam','Inappropriate content','Privacy concern','Other'):return self.reply(400,{'error':'Choose a report reason.'})
+                    db.execute('INSERT OR IGNORE INTO community_reports VALUES(?,?,?,?)',(item,user,reason,int(time.time())))
+                    db.commit();return self.reply(200,dict(reported=True))
+                return self.reply(404,{'error':'Unknown community action.'})
             if path=='/api/account':
                 display=fields.get('displayName')
                 if not isinstance(display,str) or not 1<=len(display.strip())<=80:
@@ -273,6 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 if roles.values(db,user)[1]==3:return self.reply(403,{'error':'The Owner account cannot be deleted through the profile.'})
                 if fields.get('confirmation')!=user:
                     return self.reply(400,{'error':'Type your username to confirm deletion.'})
+                community.erase(db,user)
                 for table in ('records','sessions','account_settings','rank_votes','rank_admins','users',*security.TABLES):
                     db.execute(f'DELETE FROM {table} WHERE name=?',(user,))
                 db.execute('DELETE FROM role_audit WHERE actor=? OR target=?',(user,user))
@@ -282,15 +346,19 @@ class Handler(BaseHTTPRequestHandler):
             key,value,version=fields.get('key'),fields.get('value'),fields.get('version')
             if not isinstance(key,str) or key not in KEYS or (value is not None and not isinstance(value,str)) or type(version)!=int or not 0<=version<2**53:
                 return self.reply(400,{'error':'Invalid save.'})
+            # Canonicalize new identities/ranks before quota and versioned write.
+            try:value=community.canonicalize(db,user,key,value)
+            except (ValueError,TypeError,RecursionError):return self.reply(400,{'error':'Invalid saved item data.'})
             problem=security.check_save(db,user,key,value)
             if problem:return self.reply(409,{'error':problem})
             if version==0:
                 result=db.execute('INSERT OR IGNORE INTO records VALUES(?,?,?,1)',(user,key,value))
             else:
                 result=db.execute('UPDATE records SET value=?,version=version+1 WHERE name=? AND k=? AND version=?',(value,user,key,version))
-            db.commit()
             if not result.rowcount:return self.reply(409,{'error':'Conflict. Export pending edits in My roadmaps, then reload.'})
-            return self.reply(200,dict(version=version+1))
+            community.sync_removed(db,user,key,value)
+            db.commit()
+            return self.reply(200,dict(version=version+1,value=value))
     do_GET=do_POST=handle_request
 
 if __name__=='__main__':

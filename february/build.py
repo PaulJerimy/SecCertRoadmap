@@ -53,6 +53,7 @@ def build():
                     ("if(!Array.isArray(entries)||entries.length!==pbSlotLimit)throw Error('Saved versions could not be read.');", "if(!Array.isArray(entries))throw Error('Saved versions could not be read.');while(entries.length<pbSlotLimit)entries.push(null);"),
                     ("const versions=pbReadVersions();versions[slot]=", "const versions=pbReadVersions();if(!versions[slot]&&versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');versions[slot]="),
                     ("if(action==='copy'){dest=versions.indexOf(null);", "if(action==='copy'){if(versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');dest=versions.indexOf(null);")
+                    ,("versions[dest]={...entry,name:name.trim().slice(0,60),savedAt:new Date().toISOString()};", "versions[dest]={...entry,name:name.trim().slice(0,60),savedAt:new Date().toISOString()};if(action==='copy'){delete versions[dest].itemId;delete versions[dest].creatorRank;}")
                 ]
                 for old,new in replacements:
                     assert script.count(old)==1,old

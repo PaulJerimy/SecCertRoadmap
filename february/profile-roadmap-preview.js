@@ -37,7 +37,7 @@ function profilePreviewPath(a,b,from,to,lane){
     const reverse=to<from,sx=reverse?a.left:a.right,tx=reverse?b.right:b.left,side=reverse?-1:1;
     return `M ${sx} ${a.y} H ${sx+side*24} V ${lane} H ${tx-side*24} V ${b.y} H ${tx}`;
 }
-function profileRenderPreview(parent,plan,title,names,markerId){
+function profileRenderPreview(parent,plan,title,names,markerId,shared=false){
     const {items,columns,positions,rows,deps}=profilePreviewLayout(plan,names);
     const name=id=>names.get(id)?.[0]||'Certification #'+id;
     const addEl=(p,tag,text='',cls='')=>{const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;p.append(el);return el};
@@ -51,7 +51,7 @@ function profileRenderPreview(parent,plan,title,names,markerId){
         const item=items[id],[label,provider,,domain,css,full]=names.get(id)||[name(id),''];
         const [color,ink]=domain==='ops'?[String(css).startsWith('redops')?'#c0514d':'#2e5688','#fff']:palette[domain]||['#dce6f2','#123b50'];
         const card=addEl(grid,'article','','preview-card');card.style.gridColumn=String(pos.stage);card.style.gridRow=String(pos.row+1);card.style.setProperty('--preview-domain',color);card.style.setProperty('--preview-ink',ink);cards.set(id,card);
-        const identity=addEl(card,'div','','preview-tile'),bar=addEl(identity,'div','','preview-bar');addEl(bar,'strong',label);const chip=addEl(bar,'span',item.status||'Planned','chip');chip.dataset.status=item.status||'Planned';
+        const identity=addEl(card,'div','','preview-tile'),bar=addEl(identity,'div','','preview-bar');addEl(bar,'strong',label);if(!shared){const chip=addEl(bar,'span',item.status||'Planned','chip');chip.dataset.status=item.status||'Planned';}
         let longName=full||label;if(provider&&longName.toLowerCase().startsWith(provider.toLowerCase())&&/^[\s:\p{Dash_Punctuation}]/u.test(longName.slice(provider.length)))longName=longName.slice(provider.length).replace(/^[\s:\p{Dash_Punctuation}]+/u,'');
         addEl(identity,'div',[provider,longName].filter(Boolean).join(' - '),'preview-cert-name');
         const date=profilePlanDate(item);if(date)addEl(card,'small',(item.status==='Earned'?'Renewal: ':'Target: ')+date);

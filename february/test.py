@@ -38,6 +38,11 @@ def check(port):
     assert call('profile',first)[0]['account']['emailVerified']
     assert call('profile')[0]['rankVotes']=={} and not call('profile')[0]['rankAdmin']
     vote=dict(session=session,certId='1',direction=1)
+    assert call('profile',first)[0]['contribution']['points']==1
+    call('rank-vote',first,vote,403)
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:
+        server.roles.assign(db,'fixture','alice',3,0)
+        db.execute("DELETE FROM rate_events WHERE bucket='vote:alice'")
     call('rank-vote',data=vote,status=401)
     call('rank-vote',first,vote,403,'http://example.org')
     call('rank-vote',first,dict(vote,certId='224'),400)
@@ -67,6 +72,7 @@ def check(port):
     assert not call('profile',second)[0]['records']
     bob_session=call('profile',second)[0]['session']
     call('email-verify',second,dict(session=bob_session,code=codes['bob']))
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:server.roles.assign(db,'fixture','bob',3,0)
     assert not call('profile',second)[0]['rankVotes']
     call('rank-vote',second,dict(vote,direction=-1),401)
     from concurrent.futures import ThreadPoolExecutor
@@ -100,6 +106,7 @@ def check(port):
     records=call('profile',new)[0]['records']
     assert set(records)==server.KEYS and all(v['version']==2 for v in records.values())
     state=call('profile',new)[0];session=state['session']
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:server.roles.assign(db,'fixture','alice',1,1)
     def save_limit(key,value,version=2,status=200):
         return call('save',new,dict(session=session,key=key,value=json.dumps(value),version=version),status)
     save_limit('personal:versions',[{}]*6,status=409)
@@ -199,6 +206,78 @@ def check(port):
     with server.closing(server.sqlite3.connect(server.DB)) as db:
         assert db.execute('SELECT COUNT(*) FROM profile_roles WHERE admin=3').fetchone()[0]==1
         assert db.execute('SELECT COUNT(*) FROM role_audit').fetchone()[0]>=5
+    # Weekly credits and streak bonuses are based on server UTC Mondays.
+    import datetime as dt
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:
+        start=dt.datetime(2027,1,4,tzinfo=dt.timezone.utc)
+        for n in range(12):
+            when=start+dt.timedelta(weeks=n)
+            server.community.credit(db,'streak-fixture',when)
+            server.community.credit(db,'streak-fixture',when+dt.timedelta(days=6))
+        progress=server.community.progress(db,'streak-fixture',when)
+        assert progress['points']==29 and progress['weekStreak']==12
+        server.community.credit(db,'streak-fixture',start+dt.timedelta(weeks=13))
+        progress=server.community.progress(db,'streak-fixture',start+dt.timedelta(weeks=13))
+        assert progress['points']==30 and progress['weekStreak']==1
+        db.execute("DELETE FROM weekly_credits WHERE name='streak-fixture'")
+        # Bob's historical vote is active at Fellow with double weight.
+        server.roles.assign(db,'fixture','bob',7,0)
+        db.execute('DELETE FROM rate_events')
+    report=call('rank-report',fresh,dict(session=fresh_session))[0]['rows']
+    assert next(r for r in report if r['certId']=='1')['lower']==2
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:server.roles.assign(db,'fixture','bob',2,0)
+    assert not call('rank-report',fresh,dict(session=fresh_session))[0]['rows']
+    # Private snapshot creation metadata is derived on the server.
+    plan={'prTitle':'Path','prColumns':['Foundation'],'items':{'413':{'prStage':1,'status':'Earned','notes':'PRIVATE','target':'2027-01-01','deps':[]}},'budgets':{'secret':100}}
+    save=dict(session=fresh_session,key='personal:versions',version=0,value=json.dumps([{'name':'My path','creatorRank':7,'plan':plan}]))
+    result=call('save',fresh,save)[0]
+    entry=json.loads(result['value'])[0]
+    assert entry['creatorRank']==1 and entry['itemId']
+    item=entry['itemId']
+    assert not call('community-list',second,dict(session=bob_session))[0]['items']
+    call('community-publish',second,dict(session=bob_session,itemId=item,publish=True),400)
+    call('community-publish',fresh,dict(session=fresh_session,itemId=item,publish=True))
+    published=call('community-list',second,dict(session=bob_session))[0]['items'][0]
+    assert published['creatorRank']==1 and 'PRIVATE' not in json.dumps(published)
+    assert 'status' not in published['content']['items']['413'] and 'budgets' not in published['content']
+    initial=call('profile',fresh)[0]['contribution']['points']
+    call('community-vote',fresh,dict(session=fresh_session,itemId=item,vote=True),403)
+    for _ in range(2):call('community-vote',second,dict(session=bob_session,itemId=item,vote=True))
+    assert call('profile',fresh)[0]['contribution']['points']==initial+1
+    call('community-vote',second,dict(session=bob_session,itemId=item,vote=False))
+    assert call('profile',fresh)[0]['contribution']['points']==initial
+    call('community-vote',second,dict(session=bob_session,itemId=item,vote=True))
+    assert call('profile',fresh)[0]['contribution']['points']==initial+1
+    for _ in range(2):call('community-report',second,dict(session=bob_session,itemId=item,reason='Incorrect information'))
+    call('community-reports',second,dict(session=bob_session),403)
+    assert call('community-reports',fresh,dict(session=fresh_session))[0]['items'][0]['reports']==1
+    call('community-moderate',fresh,dict(session=fresh_session,itemId=item,hidden=True))
+    assert not call('community-list',second,dict(session=bob_session))[0]['items']
+    call('community-publish',fresh,dict(session=fresh_session,itemId=item,publish=True))
+    assert not call('community-list',second,dict(session=bob_session))[0]['items']
+    call('community-moderate',fresh,dict(session=fresh_session,itemId=item,hidden=False))
+    # Changing rank cannot rewrite an existing creation rank; copy takes current rank.
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:server.roles.assign(db,'fixture','alice',4,3)
+    entry['name']='Renamed';entry['creatorRank']=7
+    copy={k:v for k,v in entry.items() if k!='itemId'};copy['name']='New copy'
+    result=call('save',fresh,dict(save,version=1,value=json.dumps([entry,copy])))[0]
+    entries=json.loads(result['value'])
+    assert entries[0]['creatorRank']==1 and entries[0]['itemId']==item
+    assert entries[1]['creatorRank']==4 and entries[1]['itemId']!=item
+    call('save',fresh,dict(save,version=2,value=json.dumps([entries[1]])))
+    assert not call('community-list',second,dict(session=bob_session))[0]['items']
+    assert call('profile',fresh)[0]['contribution']['points']==initial
+    for key,entry in [('editor:versions',{'name':'Community custom','map':{'placements':[{'id':'413','row':1,'col':1}]}}),('views0',{'label':'Community view','value':{'query':'Azure','mode':'full'}}),('views3',{'label':'Career view','value':{'category':'all','nice':True}})]:
+        body=dict(session=fresh_session,key=key,version=0,value=json.dumps([entry]))
+        saved=call('save',fresh,body)[0]
+        new_entry=json.loads(saved['value'])[0]
+        assert new_entry['creatorRank']==4
+        call('community-publish',fresh,dict(session=fresh_session,itemId=new_entry['itemId'],publish=True))
+    shared=call('community-list',second,dict(session=bob_session))[0]['items']
+    assert {x['kind'] for x in shared}=={'Custom roadmap','Certification view','Career view'}
+    assert all(x['creatorRank']==4 for x in shared)
+    assert call('profile',fresh)[0]['quotas']['usedBytes']>0
+    print('PASS: weekly streak milestones, rank weighting, immutable creator rank, private opt-in sharing, unique upvotes/retraction, reports and moderation')
     print('PASS: seven rank quotas, promotion/demotion preservation, separate admin roles, single owner, protected owner and audit')
     print('PASS: challenge, email verification, unique addresses, email change, rate limiting, quotas')
     print('PASS: authenticated unique and editable rank voting, independent accounts, validation, restricted tally and deletion')

@@ -24,6 +24,7 @@ const localAccounts={
     rankReport:payload=>request('rank-report',payload),
     roleLookup:payload=>request('role-lookup',payload),
     roleChange:payload=>request('role-change',payload),
+    community:(action,body)=>request('community-'+action,body),
     profileUrl:'./profile.html',
     urls:['./roadmapDRAFt.html','./personal-certification-roadmap.html','./personal-roadmap-builder.html','./it-career-roadmap.html']
 };
@@ -68,7 +69,7 @@ function registrationFields(form){
 }
 async function pjStart(page,api,initialize){
     if(!api)throw Error('WordPress profile adapter missing.');
-    const {user:signedIn,records,session,rankVotes,account,quotas}=await api.load();
+    const {user:signedIn,records,session,rankVotes,account,quotas,profileRank}=await api.load();
     const user=account?.emailVerified===false?null:signedIn;
     const site=location.pathname.match(/^\/staging\/\d+/)?.[0]||'main';
     function guestKey(key){
@@ -94,7 +95,7 @@ async function pjStart(page,api,initialize){
                 const version=records[key].version;
                 const saved=await api.save({key,value,version,session});
                 records[key].version=saved.version;
-                if(pending.get(key)===value)pending.delete(key);
+                if(pending.get(key)===value){pending.delete(key);if(Object.hasOwn(saved,'value'))records[key].value=saved.value;}
             }
             ready();
         }catch(error){
@@ -194,7 +195,7 @@ async function pjStart(page,api,initialize){
                 if(list.length+other.length>=(quotas?.views??5)){alert('Saved view limit reached. Delete a saved view first.');return}
             }
             if(index>=0&&!confirm('Replace this saved view?'))return;
-            list[index<0?list.length:index]={label,value:capture()};
+            list[index<0?list.length:index]={...(index>=0?list[index]:{}),label,value:capture()};
             store.setItem(key,JSON.stringify(list));views();
         };
         add(panel,'h3',list.length?'Open a view':'No saved views yet');
@@ -212,5 +213,5 @@ async function pjStart(page,api,initialize){
     button(bar,user?'My roadmaps · '+user:'My roadmaps',profile);
     button(bar,'My profile',()=>location.assign(api.profileUrl||'../profile/'));
     if(!signedIn)button(bar,'Sign in',()=>login(),'pj-primary');
-    initialize(store,(get,set)=>{capture=get;restore=set;button(bar,'Saved views',views)},page===0&&user&&typeof api.rankVote==='function'&&typeof pjRankFeedback==='function'?pjRankFeedback(api,session,rankVotes):null);
+    initialize(store,(get,set)=>{capture=get;restore=set;button(bar,'Saved views',views)},page===0&&user&&typeof api.rankVote==='function'&&typeof pjRankFeedback==='function'?pjRankFeedback(api,session,rankVotes,profileRank?profileRank.level>=3:true,profileRank?.level===7?2:1):null);
 }

@@ -53,8 +53,10 @@ def turnstile(token):
             result=json.load(response)
         return result.get('success') is True and result.get('hostname')==host and result.get('action')=='register'
     except Exception:return False
+def published_bytes(db,user):
+    return db.execute('SELECT COALESCE(SUM(LENGTH(CAST(content AS BLOB))),0) FROM publications WHERE owner=?',(user,)).fetchone()[0]
 def quotas(db,user):
-    return dict(roles.quota(db,user),usedBytes=db.execute('SELECT COALESCE(SUM(LENGTH(CAST(value AS BLOB))),0) FROM records WHERE name=?',(user,)).fetchone()[0])
+    return dict(roles.quota(db,user),usedBytes=db.execute('SELECT COALESCE(SUM(LENGTH(CAST(value AS BLOB))),0) FROM records WHERE name=?',(user,)).fetchone()[0]+published_bytes(db,user))
 def check_save(db,user,key,value):
     limits=roles.quota(db,user)
     old=dict(db.execute('SELECT k,value FROM records WHERE name=?',(user,)))
@@ -83,5 +85,5 @@ def check_save(db,user,key,value):
     for label,keys in [('custom',['editor:versions']),('personal',['personal:versions']),('views',['views0','views3'])]:
         if count(new,keys)>max(limits[label],count(old,keys)):return f'Saved {label} quota reached. Delete a saved copy first.'
     size=lambda r:sum(len((v or '').encode('utf-8')) for v in r.values())
-    if size(new)>max(limits['bytes'],size(old)):return 'Profile storage quota reached. Export and remove saved data.'
+    if size(new)+published_bytes(db,user)>max(limits['bytes'],size(old)+published_bytes(db,user)):return 'Profile storage quota reached. Export and remove saved data.'
     return None

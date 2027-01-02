@@ -1,11 +1,11 @@
 // One current vote per account and certification; clicking the selected arrow retracts it.
-function pjRankFeedback(api,session,votes){
+function pjRankFeedback(api,session,votes,eligible=true,weight=1){
     const choices=new Map(Object.entries(votes||{})),pending=new Set();let current=null;
     function render(parent,cert){
         const id=String(cert.id),root=add(parent,'section','','pj-rank-feedback');
         root.setAttribute('aria-label','Roadmap rank feedback');
         add(root,'strong','Rank feedback');
-        add(root,'p','Suggest a rank change','pj-rank-subtitle');
+        add(root,'p',eligible?(weight===2?'Your vote counts twice':'Suggest a rank change'):'Unlocks at Practitioner','pj-rank-subtitle');
         const row=add(root,'div','','pj-rank-actions');
         const high=button(row,'▲',()=>vote(id,1)),low=button(row,'▼',()=>vote(id,-1));
         const status=add(root,'p','','pj-rank-message');status.setAttribute('role','status');
@@ -17,8 +17,8 @@ function pjRankFeedback(api,session,votes){
         for(const [control,direction] of [[high,1],[low,-1]]){
             const active=saved===direction,placement=direction===1?'higher (harder)':'lower (easier)';
             const description=active?'Retract your vote for a '+placement+' rank.':'Suggest a '+placement+' rank.'+(saved?' This replaces your current vote.':'');
-            control.title=description;control.setAttribute('aria-label',description);
-            control.setAttribute('aria-pressed',String(active));control.disabled=waiting;
+            const helper=!eligible&&!active?'Certification voting unlocks at Practitioner.':description;control.title=helper;control.setAttribute('aria-label',helper);
+            control.setAttribute('aria-pressed',String(active));control.disabled=waiting||(!eligible&&!active);
         }
         root.setAttribute('aria-busy',String(waiting));
         status.textContent=waiting?'Saving…':message;
@@ -26,6 +26,7 @@ function pjRankFeedback(api,session,votes){
     async function vote(id,direction){
         if(pending.has(id))return;
         const desired=choices.get(id)===direction?0:direction;
+        if(!eligible&&desired!==0)return;
         pending.add(id);if(current?.id===id)draw(current);
         let error='';
         try{
