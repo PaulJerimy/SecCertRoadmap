@@ -23,7 +23,7 @@ async function profilePage(api,catalog){
     const countPlan=p=>Object.keys(p?.items||{}).length;
     const now=()=>new Date().toISOString();
     const nameFor=id=>names.get(id)||['Certification #'+id,''];
-    const top=$('profile-top-actions');let selected='Overview',busy=false,planSort='time',planReverse=false,previewId=0;
+    const top=$('profile-top-actions');let selected=hasCommunity&&location.hash==='#gallery'?'Custom roadmap gallery':'Overview',busy=false,planSort='time',planReverse=false,previewId=0;
     const previewCleanups=new Set();
     const link=(parent,label,url,cls='')=>{const a=add(parent,'a',label,'action '+cls);a.href=url;return a};
     const report=(text,error=false)=>{message.textContent=text;message.setAttribute('role',error?'alert':'status')};
@@ -33,19 +33,19 @@ async function profilePage(api,catalog){
     const changed=()=>{channel?.postMessage('changed');location.reload()};
     function download(filename,value){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
     function exportData(){act(async()=>{const fresh=await api.load();if(fresh.user!==user||fresh.session!==session)throw Error('Session changed. Sign in again.');download('my-roadmap-data.json',{username:user,account:{displayName:fresh.account?.displayName||user,email:fresh.account?.email||''},exportedAt:now(),records:fresh.records,rankVotes:fresh.rankVotes||{},profileRank:fresh.profileRank||null})})}
-    async function save(key,value){const version=records[key]?.version||0;const data=value===null?null:JSON.stringify(value);const result=await api.save({key,value:data,version,session});records[key]={value:Object.hasOwn(result,'value')?result.value:data,version:result.version}}
+    async function save(key,value){const version=records[key]?.version||0;const data=value===null?null:JSON.stringify(value);const result=await api.save({key,value:data,version,session});records[key]={value:Object.hasOwn(result,'value')?result.value:data,version:result.version};if(result.publications)publications=result.publications}
     async function act(fn){if(busy)return;busy=true;const controls=[...document.querySelectorAll('#pj-profile button,#pj-profile input,#pj-profile select')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn()}catch(e){report(e.message||'Unable to save.',true);const error=dialog.open&&dialog.querySelector('[role=alert]');if(error)error.textContent=e.message}finally{busy=false;controls.forEach(x=>x.disabled=false)}}
     function section(title,description){const p=add(content,'section','','panel');const head=add(p,'div','','panel-head'),text=add(head,'div');add(text,'h2',title);if(description)add(text,'p',description,'muted');return {p,head}}
     function field(form,label,type,value='',opts={}){const input=add(add(form,'label',label),'input');Object.assign(input,{type,value,...opts});return input}
     function submit(form,label,fn){const b=add(form,'button',label,'primary');b.type='submit';form.onsubmit=e=>{e.preventDefault();act(fn)};return b}
     function openDialog(title,description){dialog.replaceChildren();add(dialog,'h2',title).id='profile-dialog-title';if(description)add(dialog,'p',description);const f=add(dialog,'form');const error=add(f,'div');error.setAttribute('role','alert');dialog.showModal();return f}
     function dialogActions(form,label,fn){const row=add(form,'div','','row');button(row,'Cancel',()=>dialog.close());const b=add(row,'button',label,'primary');b.type='submit';form.onsubmit=e=>{e.preventDefault();act(fn)}}
-    function askName(title,initial,fn){const f=openDialog(title,'Enter a name for this saved roadmap.');const input=field(f,'Roadmap name','text',initial,{required:true,maxLength:60});dialogActions(f,'Save',async()=>{const name=input.value.trim();if(!name)throw Error('Enter a name.');await fn(name);dialog.close();render();report('Roadmap saved.')});input.focus()}
+    function askName(title,initial,fn,chooseVisibility=false){const f=openDialog(title,'Enter a name for this saved roadmap.');const input=field(f,'Roadmap name','text',initial,{required:true,maxLength:60});let visibility=null;if(chooseVisibility&&hasCommunity){visibility=add(add(f,'label','Visibility'),'select');visibility.add(new Option('Public — include in the gallery','public'));visibility.add(new Option('Private — only you','private'));visibility.value='public';add(f,'p','Public roadmaps and your username are visible to verified members. Check custom tiles and notes for personal information before sharing.','muted')}dialogActions(f,'Save',async()=>{const name=input.value.trim();if(!name)throw Error('Enter a name.');await fn(name,visibility?visibility.value==='public':undefined);dialog.close();render();report('Roadmap saved.')});input.focus()}
     function listRow(parent,title,meta){const row=add(parent,'div','','roadmap'),info=add(row,'div');add(info,'h3',title);add(info,'p',meta,'muted');return add(row,'div','','row')}
     function stats(parent,entries){const grid=add(parent,'div','','stats');for(const [label,value] of entries){const box=add(grid,'div','','stat');add(box,'strong',String(value));add(box,'span',label)}}
     function go(label){if(busy)return;selected=label;render();content.scrollIntoView({block:'nearest'})}
     function render(){for(const cleanup of previewCleanups)cleanup();previewCleanups.clear();content.replaceChildren();for(const b of nav.children){if(b.textContent===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
-        try{({Overview:overview,'Custom roadmaps':custom,'Personal roadmaps':personal,'Certification plan':planSection,'Account settings':settings,'Security & privacy':security,'Rank feedback':rankFeedback,'Profile ranks':ranks,'Role management':manageRoles,'Community':communityLibrary,'Community reports':communityReports}[selected])()}catch(e){report(e.message,true)}}
+        try{({Overview:overview,'Custom roadmaps':custom,'Personal roadmaps':personal,'Certification plan':planSection,'Account settings':settings,'Security & privacy':security,'Rank feedback':rankFeedback,'Profile ranks':ranks,'Role management':manageRoles,'Community':communityLibrary,'Custom roadmap gallery':()=>communityLibrary(true),'Community reports':communityReports}[selected])()}catch(e){report(e.message,true)}}
     async function signout(){await api.logout();changed()}
     link(top,'Security roadmap',api.urls[0]);
     if(!user){
@@ -74,16 +74,16 @@ async function profilePage(api,catalog){
         const check=add(p,'form'),code=field(check,'Verification code','text','',{required:true,autocomplete:'one-time-code'});
         submit(check,'Verify email',async()=>{await api.account('email-verify',{session,code:code.value.trim()});changed()});
     }
-    for(const label of ['Overview','Profile ranks','Custom roadmaps','Personal roadmaps','Certification plan',...(hasCommunity?['Community']:[]),'Account settings','Security & privacy',...(rankAdmin?['Rank feedback',...(hasCommunity?['Community reports']:[])]:[]),...(canManage?['Role management']:[])])button(nav,label,()=>go(label));
+    for(const label of ['Overview','Profile ranks','Custom roadmaps','Personal roadmaps','Certification plan',...(hasCommunity?['Custom roadmap gallery','Community']:[]),'Account settings','Security & privacy',...(rankAdmin?['Rank feedback',...(hasCommunity?['Community reports']:[])]:[]),...(canManage?['Role management']:[])])button(nav,label,()=>go(label));
     function overview(){const {p}=section('Your workspace');const plan=activePlan(),slots=customSlots(),personalCopies=personalSlots();stats(p,[['Saved custom roadmaps',slots.filter(Boolean).length+' / '+quotas.custom],['Saved personal roadmaps',personalCopies.length+' / '+quotas.personal],['Saved views',((read('views0',[]).length+read('views3',[]).length))+' / '+quotas.views],['Certifications in plan',countPlan(plan)],['Contribution points',contribution.points],['Weekly streak',contribution.weekStreak+' weeks'],['Profile storage',((quotas.usedBytes||0)/1048576).toFixed(2)+' / '+(quotas.bytes/1048576)+' MB']]);
         const row=add(p,'div','','row');link(row,'Custom Roadmap Editor',api.urls[2],'primary');link(row,'Personal Roadmap Builder',api.urls[1]);
         const {p:next}=section('Certification progress');const earned=Object.values(plan.items||{}).filter(x=>x.status==='Earned').length;stats(next,[['Earned',earned],['Studying or scheduled',Object.values(plan.items||{}).filter(x=>['Studying','Scheduled'].includes(x.status)).length],['Planned',Object.values(plan.items||{}).filter(x=>x.status==='Planned').length]]);button(next,'View certification plan',()=>go('Certification plan'));
         const {p:views}=section('Saved views','Named search and filter settings. Open the original roadmap to apply or manage a saved view.');for(const [key,label,url] of [['views0','Security certification roadmap',api.urls[0]],['views3','IT Career Roadmap',api.urls[3]]]){const entries=read(key,[]);const actions=listRow(views,label,entries.length?entries.length+' saved views':'No saved views');link(actions,'Open roadmap',url);for(const entry of entries){const actions=listRow(views,entry.label,creationLabel(entry));shareControls(actions,entry,key)}}
     }
-    function custom(){const {p,head}=section('Custom roadmaps','Your current working map and named version slots. Opening a saved version replaces the working map, not the saved version.');link(head,'Open editor',api.urls[2],'primary');const draft=read('editor',null),slots=customSlots();
-        const draftRow=listRow(p,'Current working map',draft?`${draft.placements?.length||0} placed tiles`:'No working map saved yet');link(draftRow,'Continue',api.urls[2]);if(draft){button(draftRow,'Export',()=>download('custom-roadmap.json',draft));button(draftRow,'Save a copy',()=>{const index=slots.indexOf(null);if(index<0||slots.filter(Boolean).length>=quotas.custom){report('Saved roadmap quota reached. Delete a saved copy first.',true);return}askName('Save custom roadmap',draft.layout?.info?.title||'',async name=>{const {editing,activeSlot,...map}=draft;slots[index]={name,savedAt:now(),map};await save('editor:versions',slots)})})}
+    function custom(){const {p,head}=section('Custom roadmaps','Your current working map and named version slots. Opening a saved version replaces the working map, not the saved version.');link(head,'Open editor',api.urls[2],'primary');if(hasCommunity)button(head,'Browse gallery',()=>go('Custom roadmap gallery'));const draft=read('editor',null),slots=customSlots();
+        const draftRow=listRow(p,'Current working map',draft?`${draft.placements?.length||0} placed tiles`:'No working map saved yet');link(draftRow,'Continue',api.urls[2]);if(draft){button(draftRow,'Export',()=>download('custom-roadmap.json',draft));button(draftRow,'Save a copy',()=>{const index=slots.indexOf(null);if(index<0||slots.filter(Boolean).length>=quotas.custom){report('Saved roadmap quota reached. Delete a saved copy first.',true);return}askName('Save custom roadmap',draft.layout?.info?.title||'',async (name,publish)=>{const {editing,activeSlot,...map}=draft;slots[index]={name,savedAt:now(),map,...(publish===undefined?{}:{publishOnSave:publish})};await save('editor:versions',slots)},true)})}
         add(p,'h3',slots.filter(Boolean).length+' of '+quotas.custom+' saved versions');if(!slots.some(Boolean))add(p,'p','Save a named version in the editor to see it here.','empty');
-        slots.forEach((entry,index)=>{if(!entry)return;const row=listRow(p,entry.name,`${entry.map?.placements?.length||0} placed tiles | Saved ${dateText(entry.savedAt)} | ${creationLabel(entry)}`);shareControls(row,entry,'editor:versions');button(row,'Open',()=>act(async()=>{if(draft&&!confirm('Replace the current custom working map with '+entry.name+'? Save a copy first if needed.'))return;await save('editor',{...entry.map,activeSlot:index,editing:true});location.assign(api.urls[2])}));button(row,'Rename',()=>askName('Rename custom roadmap',entry.name,async name=>{slots[index]={...entry,name};await save('editor:versions',slots)}));button(row,'Copy',()=>{const target=slots.indexOf(null);if(target<0||slots.filter(Boolean).length>=quotas.custom){report('Saved roadmap quota reached.',true);return}askName('Copy custom roadmap',entry.name+' copy',async name=>{slots[target]={...entry,name,savedAt:now()};delete slots[target].itemId;delete slots[target].creatorRank;await save('editor:versions',slots)})});button(row,'Export',()=>download('custom-roadmap.json',entry.map));button(row,'Delete',()=>act(async()=>{if(!confirm('Delete saved version '+entry.name+'? The working map is unchanged.'))return;slots[index]=null;await save('editor:versions',slots);render();report('Saved version deleted.')}),'danger')});
+        slots.forEach((entry,index)=>{if(!entry)return;const row=listRow(p,entry.name,`${entry.map?.placements?.length||0} placed tiles | Saved ${dateText(entry.savedAt)} | ${creationLabel(entry)} | ${publications[entry.itemId]?.published?'Public':'Private'}`);shareControls(row,entry,'editor:versions');button(row,'Open',()=>act(async()=>{if(draft&&!confirm('Replace the current custom working map with '+entry.name+'? Save a copy first if needed.'))return;await save('editor',{...entry.map,activeSlot:index,editing:true});location.assign(api.urls[2])}));button(row,'Rename',()=>askName('Rename custom roadmap',entry.name,async name=>{slots[index]={...entry,name,...(publications[entry.itemId]?.published?{publishOnSave:true}:{})};await save('editor:versions',slots)}));button(row,'Copy',()=>{const target=slots.indexOf(null);if(target<0||slots.filter(Boolean).length>=quotas.custom){report('Saved roadmap quota reached.',true);return}askName('Copy custom roadmap',entry.name+' copy',async (name,publish)=>{slots[target]={...entry,name,savedAt:now(),...(publish===undefined?{}:{publishOnSave:publish})};delete slots[target].itemId;delete slots[target].creatorRank;await save('editor:versions',slots)},true)});button(row,'Export',()=>download('custom-roadmap.json',entry.map));button(row,'Delete',()=>act(async()=>{if(!confirm('Delete saved version '+entry.name+'? The working map is unchanged.'))return;slots[index]=null;await save('editor:versions',slots);render();report('Saved version deleted.')}),'danger')});
     }
     function previewToggle(parent,actions,plan,title,shared=false){
         const region=add(parent,'div','','profile-preview');region.id='profile-preview-'+(++previewId);region.hidden=true;
@@ -116,15 +116,40 @@ async function profilePage(api,catalog){
         if(published){button(actions,'Update shared copy',()=>act(()=>change(true)));button(actions,'Unpublish',()=>act(()=>change(false)));}
         else button(actions,'Publish',()=>act(()=>change(true)));
     }
-    function communityLibrary(){
-        const {p,head}=section('Community roadmaps and views','Browse read-only snapshots explicitly shared by verified members. Upvotes reward the creator; you can retract your vote.');
-        const list=add(p,'div'),pager=add(p,'div','','row');let offset=0,hasMore=true;
+    function renderCustomPreview(parent,map,expanded){
+        const raw=Array.isArray(map?.placements)?map.placements:[];
+        const tiles=raw.filter(x=>x&&Number.isInteger(x.row)&&x.row>=1&&x.row<=100&&Number.isInteger(x.col)&&x.col>=1&&x.col<=100).slice(0,1000);
+        if(!tiles.length){add(parent,'p','No placed certification tiles.','muted');return}
+        const custom=new Map((Array.isArray(map.layout?.custom)?map.layout.custom:[]).filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x.label||x.name||'Custom tile']));
+        const colour={network:'#70ad47',iam:'#008080',engineer:'#fa8e36',asset:'#e4ac03',mgmt:'#485665',test:'#683e9b',software:'#6bb3f6',ops:'#2e5688'};
+        const minRow=Math.min(...tiles.map(x=>x.row)),maxRow=Math.max(...tiles.map(x=>x.row)),minCol=Math.min(...tiles.map(x=>x.col)),maxCol=Math.max(...tiles.map(x=>x.col+Math.min(100-x.col,Math.max(0,(Number.isInteger(x.span)?x.span:1)-1))));
+        const scroll=add(parent,'div','',expanded?'gallery-map-scroll':'gallery-thumb-scroll'),grid=add(scroll,'div','',expanded?'gallery-map':'gallery-thumbnail');
+        grid.setAttribute('aria-label','Custom roadmap with '+raw.length+' placed tiles');
+        grid.style.gridTemplateColumns='repeat('+(maxCol-minCol+1)+', '+(expanded?'minmax(80px,1fr)':'minmax(0,1fr)')+')';
+        grid.style.gridTemplateRows='repeat('+(maxRow-minRow+1)+', '+(expanded?'30px':'minmax(1px,1fr)')+')';
+        for(const tile of tiles){const info=names.get(String(tile.id)),label=info?.[0]||custom.get(String(tile.id))||'Custom tile',node=add(grid,'span',expanded?String(label):'','gallery-tile');node.title=String(label);node.style.gridRow=String(maxRow-tile.row+1);node.style.gridColumn=(tile.col-minCol+1)+' / span '+Math.min(101-tile.col,Math.max(1,Number.isInteger(tile.span)?tile.span:1));node.style.background=colour[info?.[3]]||'#52687a';}
+        add(parent,'p',raw.length+' placed tiles'+(tiles.length<raw.length?' (preview limited)':''),'muted');
+    }
+    function communityLibrary(gallery=false){
+        const {p,head}=section(gallery?'Custom roadmap gallery':'Community roadmaps and views',gallery?'Explore public custom roadmaps from verified members, vote for useful maps, or publish your own from the editor.':'Browse read-only snapshots explicitly shared by verified members. Upvotes reward the creator; you can retract your vote.');
+        let search,rank,sort;
+        if(gallery){
+            link(head,'Create a roadmap',api.urls[2],'primary');
+            const filters=add(p,'form','','fields');
+            search=field(filters,'Search name or creator','search','',{maxLength:80});
+            rank=add(add(filters,'label','Creator rank'),'select');rank.add(new Option('All ranks',''));for(const r of rankCatalog)rank.add(new Option(r.title,String(r.level)));rank.add(new Option('Unknown','0'));
+            sort=add(add(filters,'label','Sort by'),'select');sort.add(new Option('Most upvoted','popular'));sort.add(new Option('Newest','recent'));
+            submit(filters,'Apply filters',async()=>{offset=0;await load()});
+        }
+        const list=add(p,'div','',gallery?'gallery-grid':''),pager=add(p,'div','','row');let offset=0,hasMore=true;
         const prev=button(pager,'Previous',()=>act(async()=>{if(offset===0)return;offset=Math.max(0,offset-10);await load()}));const next=button(pager,'Next',()=>act(async()=>{if(!hasMore)return;offset+=10;await load()}));
         async function load(){
-            const result=await api.community('list',{session,offset});list.replaceChildren();prev.disabled=offset===0;hasMore=result.items.length===10;next.disabled=!hasMore;
+            const result=await api.community('list',{session,offset,...(gallery?{gallery:true,query:search.value.trim(),rank:rank.value===''?null:Number(rank.value),sort:sort.value}:{})});list.replaceChildren();prev.disabled=offset===0;hasMore=result.items.length===10;next.disabled=!hasMore;
             if(!result.items.length)add(list,'p','No shared items on this page.','empty');
             for(const item of result.items){
-                const row=listRow(list,item.title,item.kind+' | '+item.owner+' | '+creationLabel(item));
+                const outer=gallery?add(list,'article','','gallery-card'):list;
+                const row=listRow(outer,item.title,item.kind+' | '+item.owner+' | '+creationLabel(item));
+                if(gallery)renderCustomPreview(outer,item.content,false);
                 const score=add(row,'span',String(item.upvotes)+' upvotes','chip');
                 if(!item.mine){
                     const vote=button(row,item.voted?'Retract upvote':'↑ Upvote',()=>act(async()=>{
@@ -134,9 +159,9 @@ async function profilePage(api,catalog){
                 }
                 if(item.kind==='Personal roadmap')previewToggle(list,row,item.content,item.title,true);
                 else{
-                    const details=add(list,'div','','notice');details.hidden=true;
+                    const details=add(outer,'div','','notice');details.hidden=true;
                     button(row,'View details',()=>{details.hidden=!details.hidden;if(details.hidden)return;details.replaceChildren();
-                        if(item.kind==='Custom roadmap'){const placements=Array.isArray(item.content.placements)?item.content.placements:[];add(details,'p',placements.length+' certification tiles');const namesList=placements.slice(0,150).map(x=>nameFor(String(x.id))[0]);add(details,'p',namesList.join(', ')||'No certification tiles.');if(placements.length>150)add(details,'p','Download to view the full list.','muted')}
+                        if(item.kind==='Custom roadmap'){renderCustomPreview(details,item.content,true)}
                         else for(const [key,value] of Object.entries(item.content))add(details,'p',key+': '+(typeof value==='object'?JSON.stringify(value):String(value)))});
                 }
                 button(row,'Download shared copy',()=>download('community-item.json',item.content));

@@ -263,7 +263,13 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/community-list':
                     offset=fields.get('offset',0)
                     if type(offset)!=int or not 0<=offset<=10000:return self.reply(400,{'error':'Invalid page.'})
-                    return self.reply(200,dict(items=community.listing(db,user,offset)))
+                    gallery=fields.get('gallery',False)
+                    query=fields.get('query','')
+                    rank=fields.get('rank')
+                    sort=fields.get('sort','recent')
+                    if type(gallery)!=bool or not isinstance(query,str) or len(query)>80 or (rank is not None and (type(rank)!=int or not 0<=rank<=7)) or sort not in ('recent','popular'):
+                        return self.reply(400,{'error':'Invalid gallery filter.'})
+                    return self.reply(200,dict(items=community.listing(db,user,offset,gallery,query,rank,sort)))
                 if path=='/api/community-reports':
                     if not rank_admin(db,user):return self.reply(403,{'error':'Moderator access required.'})
                     rows=db.execute('''SELECT p.id,p.title,p.owner,p.hidden,p.published,COUNT(r.reporter),GROUP_CONCAT(DISTINCT r.reason)
@@ -347,7 +353,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(key,str) or key not in KEYS or (value is not None and not isinstance(value,str)) or type(version)!=int or not 0<=version<2**53:
                 return self.reply(400,{'error':'Invalid save.'})
             # Canonicalize new identities/ranks before quota and versioned write.
-            try:value=community.canonicalize(db,user,key,value)
+            visibility=[]
+            try:value=community.canonicalize(db,user,key,value,visibility)
             except (ValueError,TypeError,RecursionError):return self.reply(400,{'error':'Invalid saved item data.'})
             problem=security.check_save(db,user,key,value)
             if problem:return self.reply(409,{'error':problem})
@@ -357,8 +364,19 @@ class Handler(BaseHTTPRequestHandler):
                 result=db.execute('UPDATE records SET value=?,version=version+1 WHERE name=? AND k=? AND version=?',(value,user,key,version))
             if not result.rowcount:return self.reply(409,{'error':'Conflict. Export pending edits in My roadmaps, then reload.'})
             community.sync_removed(db,user,key,value)
+            # Save and explicit visibility selection commit together; never publish a
+            # stale or failed save, and do not expose ordinary private edits.
+            try:
+                for item,public in visibility:
+                    if public:community.publish(db,user,item)
+                    else:db.execute('UPDATE publications SET published=0 WHERE id=? AND owner=?',(item,user))
+            except (ValueError,TypeError,RecursionError) as e:
+                db.rollback()
+                return self.reply(409,{'error':str(e)})
             db.commit()
-            return self.reply(200,dict(version=version+1,value=value))
+            response=dict(version=version+1,value=value)
+            if key=='editor:versions':response['publications']=community.own_publications(db,user)
+            return self.reply(200,response)
     do_GET=do_POST=handle_request
 
 if __name__=='__main__':

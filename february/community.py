@@ -46,7 +46,7 @@ def progress(db,user,now=None):
     weekly=db.execute('SELECT COALESCE(SUM(points),0) FROM weekly_credits WHERE name=?',(user,)).fetchone()[0]
     upvotes=db.execute('SELECT COUNT(*) FROM community_votes v JOIN publications p ON p.id=v.item WHERE p.owner=?',(user,)).fetchone()[0]
     return dict(points=weekly+upvotes,weeklyPoints=weekly,upvotePoints=upvotes,weekStreak=streak,creditedThisWeek=active,weekStart=str(week),timezone='UTC')
-def canonicalize(db,user,key,value):
+def canonicalize(db,user,key,value,visibility=None):
     """Return canonical saved entries; identity/rank can only originate on server."""
     if key not in SAVED_KEYS or value is None:return value
     entries=json.loads(value)
@@ -72,6 +72,10 @@ def canonicalize(db,user,key,value):
         used.add(item)
         entry['itemId']=item
         entry['creatorRank']=previous.get('creatorRank') if previous else roles.values(db,user)[0]
+        if 'publishOnSave' in entry:
+            choice=entry.pop('publishOnSave')
+            if key!='editor:versions' or type(choice)!=bool:raise ValueError('Invalid visibility choice.')
+            if visibility is not None:visibility.append((item,choice))
     return json.dumps(entries,ensure_ascii=False,separators=(',',':'))
 def delete_publication(db,item):
     for table in ('community_votes','community_reports'):db.execute(f'DELETE FROM {table} WHERE item=?',(item,))
@@ -133,10 +137,23 @@ def publish(db,user,item):
         WHERE publications.owner=excluded.owner""",(item,user,key,title,entry.get('creatorRank'),content,int(time.time())))
 def own_publications(db,user):
     return {i:dict(published=bool(p),hidden=bool(h)) for i,p,h in db.execute('SELECT id,published,hidden FROM publications WHERE owner=?',(user,))}
-def listing(db,user,offset=0):
+def listing(db,user,offset=0,gallery=False,query="",rank=None,sort="recent"):
+    where=["p.published=1","p.hidden=0"]
+    params=[user,user]
+    if gallery:
+        where.append("p.k='editor:versions'")
+        if query:
+            where.append("instr(lower(p.title),lower(?))>0 OR instr(lower(p.owner),lower(?))>0")
+            where[-1]='('+where[-1]+')'
+            params.extend([query,query])
+        if rank is not None:
+            if rank==0:where.append("p.creator_rank IS NULL")
+            else:where.append("p.creator_rank=?");params.append(rank)
+    order="(SELECT COUNT(*) FROM community_votes WHERE item=p.id) DESC,p.stamp DESC,p.id" if sort=="popular" else "p.stamp DESC,p.id"
+    params.append(offset)
     rows=db.execute("""SELECT p.id,p.owner,p.k,p.title,p.creator_rank,p.content,
           (SELECT COUNT(*) FROM community_votes WHERE item=p.id),
           EXISTS(SELECT 1 FROM community_votes WHERE item=p.id AND voter=?),
           EXISTS(SELECT 1 FROM community_reports WHERE item=p.id AND reporter=?)
-        FROM publications p WHERE p.published=1 AND p.hidden=0 ORDER BY p.stamp DESC,p.id LIMIT 10 OFFSET ?""",(user,user,offset)).fetchall()
+        FROM publications p WHERE """+" AND ".join(where)+" ORDER BY "+order+" LIMIT 10 OFFSET ?",params).fetchall()
     return [dict(id=i,owner=o,kind=KINDS[k],title=t,creatorRank=r,content=json.loads(c),upvotes=n,voted=bool(v),reported=bool(rep),mine=o==user) for i,o,k,t,r,c,n,v,rep in rows]

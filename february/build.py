@@ -47,6 +47,11 @@ def build():
                 assert script.count(anchor)==1
                 script = script.replace(anchor, anchor+'\n'+(ROOT/'views.js').read_text('utf8'))
             if i == 2:
+                visibility_markup='<label id="pb-visibility-field" for="pb-visibility" hidden>Visibility<select id="pb-visibility"><option value="public" selected>Public — include in the gallery</option><option value="private">Private — only you</option></select><small>Public roadmaps are visible to verified members, with your username and roadmap content. Check custom tiles for personal information.</small></label>'
+                anchor='<label id="pb-version-name-field" for="pb-version-name">Version name<input id="pb-version-name" type="text" maxlength="60" placeholder="Name this roadmap"></label>'
+                assert before.count(anchor)==1
+                before=before.replace(anchor,anchor+visibility_markup)
+                before=before.replace('</style>','#pb-visibility-field[hidden]{display:none!important}#pb-visibility{display:block;width:100%;padding:8px;margin:4px 0 6px;border:1px solid #b38b3b;border-radius:5px;background:#fff;color:#183b49}#pb-visibility-field small{display:block;line-height:1.4;color:inherit}</style>',1)
                 # February only: retain the original January editor and adapt its fixed slots.
                 replacements=[
                     ('pbSlotLimit=5;', "pbSlotLimit=Math.max(pjStore.customLimit,(()=>{try{const x=JSON.parse(pjStore.getItem(pbKey+':versions')||'[]');return Array.isArray(x)?x.length:0}catch{return 0}})());"),
@@ -54,6 +59,11 @@ def build():
                     ("const versions=pbReadVersions();versions[slot]=", "const versions=pbReadVersions();if(!versions[slot]&&versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');versions[slot]="),
                     ("if(action==='copy'){dest=versions.indexOf(null);", "if(action==='copy'){if(versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');dest=versions.indexOf(null);")
                     ,("versions[dest]={...entry,name:name.trim().slice(0,60),savedAt:new Date().toISOString()};", "versions[dest]={...entry,name:name.trim().slice(0,60),savedAt:new Date().toISOString()};if(action==='copy'){delete versions[dest].itemId;delete versions[dest].creatorRank;}")
+                    ,("versions[slot]={name,savedAt:new Date().toISOString(),map:pbSerialize()};", "versions[slot]={...versions[slot],name,savedAt:new Date().toISOString(),map:pbSerialize()};if(pjStore.canPublish)versions[slot].publishOnSave=document.getElementById('pb-visibility').value==='public';")
+                    ,("pbSlotName.value=entry?.name||'';", "const visibility=document.getElementById('pb-visibility-field');visibility.hidden=pbSlotAction!=='save'||!pjStore.canPublish;document.getElementById('pb-visibility').value=entry?(pjStore.customPublic(entry)?'public':'private'):'public';pbSlotName.value=entry?.name||'';")
+                    ,("function pbManage(action,name){", "function pbManage(action,name,visibility){")
+                    ,("delete versions[dest].creatorRank;}", "delete versions[dest].creatorRank;if(pjStore.canPublish)versions[dest].publishOnSave=visibility==='public';}")
+                    ,("const dest=pbManage(action,name);", "let visibility;if(action==='copy'&&pjStore.canPublish){visibility=prompt('Visibility: Public (gallery) or Private (only you). Check custom tiles and notes before sharing.','Public');if(visibility===null)return;visibility=visibility.trim().toLowerCase();if(!['public','private'].includes(visibility))throw Error('Enter Public or Private.');}const dest=pbManage(action,name,visibility);")
                 ]
                 for old,new in replacements:
                     assert script.count(old)==1,old

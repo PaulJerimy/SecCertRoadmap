@@ -277,6 +277,38 @@ def check(port):
     assert {x['kind'] for x in shared}=={'Custom roadmap','Certification view','Career view'}
     assert all(x['creatorRank']==4 for x in shared)
     assert call('profile',fresh)[0]['quotas']['usedBytes']>0
+    # Gallery public/private state is saved atomically with custom roadmap versions.
+    state=call('profile',fresh)[0]
+    record=state['records']['editor:versions']
+    slots=json.loads(record['value'])
+    slots += [{'name':'Gallery public map','map':{'placements':[{'id':'413','row':1,'col':2}]},'publishOnSave':True},
+              {'name':'Gallery private map','map':{'placements':[]},'publishOnSave':False}]
+    body=dict(session=fresh_session,key='editor:versions',version=record['version'],value=json.dumps(slots))
+    saved=call('save',fresh,body)[0]
+    canonical=json.loads(saved['value'])
+    public_id=canonical[-2]['itemId']
+    private_id=canonical[-1]['itemId']
+    assert all('publishOnSave' not in x for x in canonical)
+    assert saved['publications'][public_id]['published'] and private_id not in saved['publications']
+    gallery=dict(session=bob_session,gallery=True,sort='popular',rank=4)
+    items=call('community-list',second,gallery)[0]['items']
+    assert {x['kind'] for x in items}=={'Custom roadmap'}
+    assert public_id in {x['id'] for x in items} and private_id not in {x['id'] for x in items}
+    assert call('community-list',second,dict(gallery,query='gallery public'))[0]['items'][0]['id']==public_id
+    assert not call('community-list',second,dict(gallery,rank=7))[0]['items']
+    call('community-vote',second,dict(session=bob_session,itemId=public_id,vote=True))
+    assert call('community-list',second,gallery)[0]['items'][0]['id']==public_id
+    # Stale or invalid public saves must not affect listing or version.
+    changed=[dict(e) for e in canonical];changed[-2]['publishOnSave']=False
+    call('save',fresh,dict(body,value=json.dumps(changed)),409)
+    assert call('community-list',second,dict(gallery,query='gallery public'))[0]['items']
+    invalid=[dict(e) for e in canonical]+[{'name':'Invalid','publishOnSave':True}]
+    call('save',fresh,dict(body,version=saved['version'],value=json.dumps(invalid)),409)
+    assert call('profile',fresh)[0]['records']['editor:versions']['version']==saved['version']
+    updated=call('save',fresh,dict(body,version=saved['version'],value=json.dumps(changed)))[0]
+    assert not updated['publications'][public_id]['published']
+    assert not call('community-list',second,dict(gallery,query='gallery public'))[0]['items']
+    print('PASS: gallery filters, sorting, active votes, atomic public/private saves and failure rollback')
     print('PASS: weekly streak milestones, rank weighting, immutable creator rank, private opt-in sharing, unique upvotes/retraction, reports and moderation')
     print('PASS: seven rank quotas, promotion/demotion preservation, separate admin roles, single owner, protected owner and audit')
     print('PASS: challenge, email verification, unique addresses, email change, rate limiting, quotas')

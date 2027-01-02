@@ -69,7 +69,8 @@ function registrationFields(form){
 }
 async function pjStart(page,api,initialize){
     if(!api)throw Error('WordPress profile adapter missing.');
-    const {user:signedIn,records,session,rankVotes,account,quotas,profileRank}=await api.load();
+    const {user:signedIn,records,session,rankVotes,account,quotas,profileRank,publications:initialPublications}=await api.load();
+    let publications=initialPublications||{};
     const user=account?.emailVerified===false?null:signedIn;
     const site=location.pathname.match(/^\/staging\/\d+/)?.[0]||'main';
     function guestKey(key){
@@ -95,6 +96,7 @@ async function pjStart(page,api,initialize){
                 const version=records[key].version;
                 const saved=await api.save({key,value,version,session});
                 records[key].version=saved.version;
+                if(saved.publications)publications=saved.publications;
                 if(pending.get(key)===value){pending.delete(key);if(Object.hasOwn(saved,'value'))records[key].value=saved.value;}
             }
             ready();
@@ -116,6 +118,8 @@ async function pjStart(page,api,initialize){
     }
     const store={
         customLimit:user?(quotas?.custom??5):5,
+        canPublish:Boolean(user&&typeof api.community==='function'),
+        customPublic:entry=>typeof entry?.publishOnSave==='boolean'?entry.publishOnSave:Boolean(publications[entry?.itemId]?.published),
         matches:event=>!user&&event.key===guestKey('plan'),
         getItem:key=>user?(records[key]?.value??null):localStorage.getItem(guestKey(key)),
         setItem:(key,value)=>write(key,String(value)),
@@ -212,6 +216,7 @@ async function pjStart(page,api,initialize){
     panel.addEventListener('keydown',e=>e.stopPropagation());
     button(bar,user?'My roadmaps · '+user:'My roadmaps',profile);
     button(bar,'My profile',()=>location.assign(api.profileUrl||'../profile/'));
+    if(typeof api.community==='function')button(bar,'Custom roadmap gallery',()=>location.assign((api.profileUrl||'../profile/')+'#gallery'));
     if(!signedIn)button(bar,'Sign in',()=>login(),'pj-primary');
     initialize(store,(get,set)=>{capture=get;restore=set;button(bar,'Saved views',views)},page===0&&user&&typeof api.rankVote==='function'&&typeof pjRankFeedback==='function'?pjRankFeedback(api,session,rankVotes,profileRank?profileRank.level>=3:true,profileRank?.level===7?2:1):null);
 }
