@@ -46,6 +46,17 @@ def build():
                 anchor = "setView(mobileQuery.matches?'domain':'full');"
                 assert script.count(anchor)==1
                 script = script.replace(anchor, anchor+'\n'+(ROOT/'views.js').read_text('utf8'))
+            if i == 2:
+                # February only: retain the original January editor and adapt its fixed slots.
+                replacements=[
+                    ('pbSlotLimit=5;', "pbSlotLimit=Math.max(pjStore.customLimit,(()=>{try{const x=JSON.parse(pjStore.getItem(pbKey+':versions')||'[]');return Array.isArray(x)?x.length:0}catch{return 0}})());"),
+                    ("if(!Array.isArray(entries)||entries.length!==pbSlotLimit)throw Error('Saved versions could not be read.');", "if(!Array.isArray(entries))throw Error('Saved versions could not be read.');while(entries.length<pbSlotLimit)entries.push(null);"),
+                    ("const versions=pbReadVersions();versions[slot]=", "const versions=pbReadVersions();if(!versions[slot]&&versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');versions[slot]="),
+                    ("if(action==='copy'){dest=versions.indexOf(null);", "if(action==='copy'){if(versions.filter(Boolean).length>=pjStore.customLimit)throw Error('Saved roadmap quota reached. Delete a copy first.');dest=versions.indexOf(null);")
+                ]
+                for old,new in replacements:
+                    assert script.count(old)==1,old
+                    script=script.replace(old,new)
             if i == 3:
                 script += '\n'+(ROOT/'career-views.js').read_text('utf8')
             for a,b in [('Saved on this browser.', 'Draft updated.'),('your browser plan','your saved plan'),

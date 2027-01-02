@@ -52,8 +52,40 @@ The adapter may implement `rankVote({session,certId,direction})` returning `{dir
 
 The loopback preview requires a unique case-insensitive email address, a registration challenge, and a one-time verification code valid for one hour. The terminal prints the code; no real message is sent. Test email addresses are sufficient. Unverified profiles cannot save server-side roadmaps or submit rank votes. Existing records remain available for export, and pre-existing accounts are not deleted. Newly registered, unverified accounts are purged after 72 hours during startup or later registrations. A verified address change requires the current password and confirmation of the replacement address.
 
-Default quotas are defined in security.py and returned by the profile API, ready for future rank-based policy: five custom versions, five personal versions, five named views total across the certification and career maps, and 5 MiB total UTF-8 saved-record storage (including drafts and plans). No separate certification count limit. A request cannot exceed 4 MiB. Existing over-quota records may be reduced rather than forcibly deleted. Guests save to their own browser, not the server.
+Default quotas are defined in roles.py and returned by the profile API, ready for future rank-based policy: for Novices, five custom versions, five personal versions, five named views total across the certification and career maps, and 5 MiB total UTF-8 saved-record storage (including drafts and plans). No separate certification count limit. A request cannot exceed 4 MiB. Existing over-quota records may be reduced rather than forcibly deleted. Guests save to their own browser, not the server.
 
 Sliding-window attempts: 3 registrations per IP per hour, 30 logins per IP per 15 minutes, 5 failed logins per username per 15 minutes, 3 verification email requests per account per hour, 100 verification deliveries attempted globally per hour, 10 verification attempts per account per hour, 30 saves per account per minute, 10 vote operations per minute, 30 newly cast votes per account per day, and 120 POST attempts per IP per minute. Password-sensitive operations are capped at 5 per account per 15 minutes. Retraction and switching are permitted within the operation limits. No claim of one human per account is made.
 
 For loopback tests the challenge is explicitly simulated. To test a real Turnstile widget, set PJ_TURNSTILE_SITE_KEY, PJ_TURNSTILE_SECRET_KEY and PJ_TURNSTILE_HOSTNAME in the server environment. Keep the secret out of Git and browser code. The server verifies the response with Cloudflare, including the configured hostname and register action; incomplete configuration or verification failure rejects registration. For Bluehost, use a real widget and real email delivery; replace the local adapter rather than deploying this Python server. Production must enforce all policy on the server with persistent atomic rate limits, trusted proxy configuration, time-based cleanup, email delivery and bounce handling, verified identity, and quota enforcement; use WordPress native authentication and nonce protections. Expose account.emailVerified and quotas from the adapter, and route pending verification to the production account provider. Configure HTTPS and do not expose preview verification codes. These controls do not require a new outside service beyond Cloudflare and existing host email delivery, provided Bluehost mail is configured and reliable.
+
+
+## Community ranks and administrative roles
+
+Every account begins at Level 1 (Novice). Community rank and administrative authority are independent, server-managed fields. Points, contribution earning, automatic promotion, and additional rank-specific perks are not yet implemented. The current verified Novice privileges (including unique certification voting and existing rate limits) apply to all seven ranks; only quota allowances increase. The quotas are custom saved copies, personal saved copies, total named views across both maps, and total saved record storage respectively. The per-request cap stays 4 MiB.
+
+| Level | Rank | Custom | Personal | Saved views | Storage |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Novice | 5 | 5 | 5 | 5 MiB |
+| 2 | Associate | 10 | 10 | 10 | 10 MiB |
+| 3 | Practitioner | 15 | 15 | 15 | 15 MiB |
+| 4 | Senior | 20 | 20 | 20 | 20 MiB |
+| 5 | Lead | 30 | 30 | 30 | 30 MiB |
+| 6 | Principal | 40 | 40 | 40 | 40 MiB |
+| 7 | Fellow | 50 | 50 | 50 | 50 MiB |
+
+The editor and profile can display additional slots when promoted. Demotion retains saved copies and permits existing copies to be opened, exported, edited without increasing quota usage, or deleted; further quota growth is rejected. No automatic data deletion occurs when rank changes.
+
+Administrative roles, distinct from ranks:
+- **Moderator (1):** View and export the aggregate certification rank feedback report. Previous report-only grants migrate to Moderator.
+- **Administrator (2):** Moderator permissions plus change community ranks of verified, non-admin accounts. Cannot appoint admins, edit admin accounts, or change their own role.
+- **Owner (3):** Administrator permissions plus appoint or remove Moderator and Administrator roles and change their community ranks. Exactly one Owner may exist; nobody can self-promote, promote another account to Owner through a website endpoint, demote the Owner, or delete the Owner through the profile. No admin role is granted by contribution points or community rank.
+
+Bootstrap is a trusted local-terminal operation, not a web route. For Paul's account, first create/sign in to and verify the actual local profile named pauljerimy, then run from the February directory:
+
+```powershell
+python server.py --claim-owner pauljerimy
+```
+
+This requires an existing verified account and refuses a second Owner. Never use a username alone as proof of ownership on the live site. Do not assign Owner to a public signup without out-of-band confirmation. Existing report-grant CLI commands grant/revoke Moderator only. Role changes in the profile require the actor's password, authenticated session and authorization on the server; changes are written to role_audit (actor, target, old/new levels, time). The preview audit is not an immutable production audit log; retain a protected, appropriately pseudonymized history in production.
+
+WordPress adapter additions: load() returns profileRank:{level,title,adminLevel,adminTitle,canManageRanks,canManageAdmins}, rankCatalog (level/title/custom/personal/views/bytes), quotas using the actor's trusted rank and usedBytes. Optional roleLookup({session,target}) and roleChange({session,target,level,adminLevel,password}) map to authenticated, nonce-protected server operations. Use immutable WordPress user IDs and capability checks, separate roles from WordPress administrator privileges, and bootstrap the sole owner from a trusted hosting administration session. Reauthenticate privileged changes, rate limit, audit, and test privilege boundaries before staging release. The local account data and roles do not transfer automatically to WordPress.

@@ -1,8 +1,8 @@
 """Baseline account abuse policy for the loopback preview."""
 import hashlib, json, os, re, secrets, time, urllib.parse, urllib.request
 
-QUOTAS = dict(custom=5, personal=5, views=5, bytes=5*1024*1024)
-TABLES = ('verified_emails','email_pending','created_accounts')
+import roles
+TABLES = ('verified_emails','email_pending','created_accounts','profile_roles')
 def setup(db):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS verified_emails(name TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
@@ -54,8 +54,9 @@ def turnstile(token):
         return result.get('success') is True and result.get('hostname')==host and result.get('action')=='register'
     except Exception:return False
 def quotas(db,user):
-    return dict(QUOTAS,usedBytes=db.execute('SELECT COALESCE(SUM(LENGTH(CAST(value AS BLOB))),0) FROM records WHERE name=?',(user,)).fetchone()[0])
+    return dict(roles.quota(db,user),usedBytes=db.execute('SELECT COALESCE(SUM(LENGTH(CAST(value AS BLOB))),0) FROM records WHERE name=?',(user,)).fetchone()[0])
 def check_save(db,user,key,value):
+    limits=roles.quota(db,user)
     old=dict(db.execute('SELECT k,value FROM records WHERE name=?',(user,)))
     new=dict(old,**{key:value})
     def count(records,keys):
@@ -74,11 +75,13 @@ def check_save(db,user,key,value):
                 data=json.loads(value)
                 if key in ('editor:versions','personal:versions','views0','views3'):
                     if not isinstance(data,list) or any(not isinstance(x,dict) and not (key=='editor:versions' and x is None) for x in data):raise ValueError
-                    if key=='editor:versions' and len(data)!=QUOTAS['custom']:return 'Invalid custom roadmap slots.'
+                    if key=='editor:versions':
+                        previous=json.loads(old.get(key) or '[]')
+                        if len(data)>max(limits['custom'],len(previous)):return 'Invalid custom roadmap slots.'
                 elif not isinstance(data,dict):raise ValueError
         except (ValueError,RecursionError):return 'Invalid saved data.'
     for label,keys in [('custom',['editor:versions']),('personal',['personal:versions']),('views',['views0','views3'])]:
-        if count(new,keys)>max(QUOTAS[label],count(old,keys)):return f'Saved {label} quota reached. Delete a saved copy first.'
+        if count(new,keys)>max(limits[label],count(old,keys)):return f'Saved {label} quota reached. Delete a saved copy first.'
     size=lambda r:sum(len((v or '').encode('utf-8')) for v in r.values())
-    if size(new)>max(QUOTAS['bytes'],size(old)):return 'Profile storage quota reached. Export and remove saved data.'
+    if size(new)>max(limits['bytes'],size(old)):return 'Profile storage quota reached. Export and remove saved data.'
     return None

@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from functools import lru_cache
 from contextlib import closing
-import security
+import security, roles
 from build import ROOT, PAGES, build, load_catalog
 
 DB = Path(os.environ.get('LOCALAPPDATA',Path.home()))/'PaulJerimy'/'february.sqlite'
@@ -18,15 +18,17 @@ def rank_catalog():
     return {str(c['id']):c for c in data['blocks'] if c['id']!=224}
 
 def rank_admin(db,user):
-    return bool(user and db.execute('SELECT 1 FROM rank_admins WHERE name=?',(user,)).fetchone())
+    return bool(user and security.verified(db,user) and roles.values(db,user)[1]>=1)
 
 def set_rank_admin(name,grant=True):
     name=name.lower()
     with closing(sqlite3.connect(DB)) as db, db:
         if not db.execute('SELECT 1 FROM users WHERE name=?',(name,)).fetchone():
             raise ValueError('Create the local profile before granting report access.')
-        if grant:db.execute('INSERT OR IGNORE INTO rank_admins VALUES(?)',(name,))
-        else:db.execute('DELETE FROM rank_admins WHERE name=?',(name,))
+        rank,admin=roles.values(db,name)
+        if admin>=2:raise ValueError('Use Owner role management for higher administrative roles.')
+        if grant and not security.verified(db,name):raise ValueError('Verify the account before granting report access.')
+        roles.assign(db,'local-report-grant',name,rank,1 if grant else 0)
 
 def setup():
     DB.parent.mkdir(parents=True,exist_ok=True)
@@ -41,6 +43,7 @@ def setup():
         CREATE TABLE IF NOT EXISTS rank_admins(name TEXT PRIMARY KEY);
         """)
         security.setup(db)
+        roles.setup(db)
         security.cleanup(db)
         db.commit()
 
@@ -104,11 +107,13 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/register':rules.append(('register:'+ip,3,3600))
                 if path=='/api/login':rules.append(('login:'+ip,30,900))
                 if name:
+                    if path in ('/api/role-lookup','/api/role-change'):rules.append(('roles:'+name,15,60))
                     if path=='/api/save':rules.append(('save:'+name,30,60))
                     if path=='/api/rank-vote':rules.append(('vote:'+name,10,60))
                     if path in ('/api/email-request','/api/email-verify'):rules.append((path+':'+name,3 if path.endswith('request') else 10,3600))
                     if path=='/api/email-request':rules.append(('mail:global',100,3600))
                     if path in ('/api/password','/api/revoke-sessions','/api/delete-account'):rules.append(('password:'+name,5,900))
+                    if path=='/api/role-change':rules.append(('role-password:'+name,5,900))
                 if path=='/api/register':rules.append(('mail:global',100,3600))
                 allowed=security.rate(db,rules)
                 db.commit()
@@ -130,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
                     account=dict(displayName=settings[0] if settings else user,email=verified[0] if verified else (pending[0] if pending else (settings[1] if settings else '')),emailVerified=bool(verified),pendingEmail=pending[0] if pending else '',sessions=count) if user else None,
                     records={k:dict(value=v,version=n) for k,v,n in rows},
                     rankVotes={c:d for c,d in db.execute('SELECT cert_id,direction FROM rank_votes WHERE name=?',(user,))} if user else {},
-                    rankAdmin=rank_admin(db,user),quotas=security.quotas(db,user)))
+                    rankAdmin=rank_admin(db,user),quotas=security.quotas(db,user),profileRank=roles.profile(db,user) if user else None,rankCatalog=roles.catalog()))
             if path=='/api/logout':
                 db.execute('DELETE FROM sessions WHERE token=?',(sid,))
                 db.commit()
@@ -209,6 +214,30 @@ class Handler(BaseHTTPRequestHandler):
                         WHERE rank_votes.direction<>excluded.direction''',(user,cert_id,direction,rank,int(time.time())))
                 db.commit()
                 return self.reply(200,dict(direction=direction,accepted=bool(result.rowcount)))
+            if path in ('/api/role-lookup','/api/role-change'):
+                rank,admin=roles.values(db,user)
+                if not verified or admin<2:return self.reply(403,{'error':'Role management requires administrative access.'})
+                target=fields.get('target')
+                if not isinstance(target,str) or not re.fullmatch('[A-Za-z0-9_]{3,32}',target):return self.reply(400,{'error':'Enter an existing username.'})
+                target=target.lower()
+                if not db.execute('SELECT 1 FROM users WHERE name=?',(target,)).fetchone():return self.reply(404,{'error':'Account not found.'})
+                if path=='/api/role-lookup':
+                    return self.reply(200,dict(user=target,verified=bool(security.verified(db,target)),profileRank=roles.profile(db,target)))
+                target_rank,target_admin=roles.values(db,target)
+                new_rank,new_admin=fields.get('level'),fields.get('adminLevel')
+                if target==user or target_admin==3 or (admin<3 and target_admin>0):
+                    return self.reply(403,{'error':'You cannot modify that account.'})
+                if type(new_rank)!=int or not 1<=new_rank<=7 or type(new_admin)!=int or not 0<=new_admin<=2:
+                    return self.reply(400,{'error':'Invalid rank or administrative role.'})
+                if admin<3 and new_admin!=target_admin:return self.reply(403,{'error':'Only the Owner can grant administrative roles.'})
+                if not security.verified(db,target):return self.reply(403,{'error':'The target must verify their email first.'})
+                password=fields.get('password')
+                row=db.execute('SELECT salt,digest FROM users WHERE name=?',(user,)).fetchone()
+                if not isinstance(password,str) or not 12<=len(password)<=128 or not hmac.compare_digest(row[1],digest(password,row[0])):
+                    return self.reply(401,{'error':'Enter your current password.'})
+                changed=roles.assign(db,user,target,new_rank,new_admin)
+                db.commit()
+                return self.reply(200,dict(changed=changed,profileRank=roles.profile(db,target)))
             if path=='/api/rank-report':
                 if not rank_admin(db,user):return self.reply(403,{'error':'Rank feedback is restricted to administrators.'})
                 rows=db.execute('SELECT cert_id,SUM(direction=1),SUM(direction=-1),MIN(rank_at_vote),MAX(rank_at_vote) FROM rank_votes GROUP BY cert_id').fetchall()
@@ -241,10 +270,12 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/revoke-sessions':
                     db.execute('DELETE FROM sessions WHERE name=? AND token<>?',(user,sid));db.commit()
                     return self.reply(200,{})
+                if roles.values(db,user)[1]==3:return self.reply(403,{'error':'The Owner account cannot be deleted through the profile.'})
                 if fields.get('confirmation')!=user:
                     return self.reply(400,{'error':'Type your username to confirm deletion.'})
                 for table in ('records','sessions','account_settings','rank_votes','rank_admins','users',*security.TABLES):
                     db.execute(f'DELETE FROM {table} WHERE name=?',(user,))
+                db.execute('DELETE FROM role_audit WHERE actor=? OR target=?',(user,user))
                 db.commit()
                 return self.reply(200,{},'')
             if path!='/api/save':return self.reply(404,{'error':'Unknown action.'})
@@ -269,6 +300,14 @@ if __name__=='__main__':
         try:set_rank_admin(sys.argv[2],sys.argv[1]=='--grant-rank-admin')
         except ValueError as e:sys.exit(str(e))
         print('Rank report access updated. Reload the profile page.')
+        sys.exit(0)
+    if len(sys.argv)==3 and sys.argv[1]=='--claim-owner':
+        try:
+            with closing(sqlite3.connect(DB)) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                roles.claim_owner(db,sys.argv[2].lower())
+        except ValueError as e:sys.exit(str(e))
+        print('Owner assigned. Reload the profile page.')
         sys.exit(0)
     build()
     with ThreadingHTTPServer(('127.0.0.1',8727),Handler) as server:

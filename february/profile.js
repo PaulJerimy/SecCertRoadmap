@@ -22,6 +22,8 @@ const localAccounts={
     account: (action,fields)=>request(action,fields),
     rankVote:payload=>request('rank-vote',payload),
     rankReport:payload=>request('rank-report',payload),
+    roleLookup:payload=>request('role-lookup',payload),
+    roleChange:payload=>request('role-change',payload),
     profileUrl:'./profile.html',
     urls:['./roadmapDRAFt.html','./personal-certification-roadmap.html','./personal-roadmap-builder.html','./it-career-roadmap.html']
 };
@@ -112,6 +114,7 @@ async function pjStart(page,api,initialize){
         flush();
     }
     const store={
+        customLimit:user?(quotas?.custom??5):5,
         matches:event=>!user&&event.key===guestKey('plan'),
         getItem:key=>user?(records[key]?.value??null):localStorage.getItem(guestKey(key)),
         setItem:(key,value)=>write(key,String(value)),

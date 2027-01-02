@@ -147,6 +147,59 @@ def check(port):
     assert call('profile',second)[0]['account']['email']=='bob@example.test'
     call('email-verify',second,dict(session=bob_session,code=codes['bob']))
     assert call('profile',second)[0]['account']['email']=='bob-new@example.test'
+    # alice was deleted and recreated above; verify it, add a third account, then reserve the Owner.
+    fresh_session=call('profile',fresh)[0]['session']
+    call('email-verify',fresh,dict(session=fresh_session,code=codes['alice']))
+    _,third=call('register',data=dict(a,name='charlie',email='charlie@example.test'))
+    third_session=call('profile',third)[0]['session']
+    call('email-verify',third,dict(session=third_session,code=codes['charlie']))
+    assert call('profile',fresh)[0]['profileRank']['title']=='Novice'
+    assert call('profile',fresh)[0]['quotas']['custom']==5
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:
+        server.roles.claim_owner(db,'alice')
+        try:server.roles.claim_owner(db,'bob')
+        except ValueError:pass
+        else:raise AssertionError('Second owner granted')
+    assert call('profile',fresh)[0]['profileRank']['adminTitle']=='Owner'
+    assert call('profile',fresh)[0]['profileRank']['title']=='Novice'
+    def role(cookie,session,target,level,admin,status=200,password=a['password']):
+        return call('role-change',cookie,dict(session=session,target=target,level=level,adminLevel=admin,password=password),status)
+    call('role-lookup',third,dict(session=third_session,target='alice'),403)
+    role(third,third_session,'charlie',7,3,403)
+    role(fresh,fresh_session,'bob',7,3,400)
+    role(fresh,fresh_session,'alice',7,0,403)
+    role(fresh,fresh_session,'bob',7,2,401,password='incorrect-password')
+    role(fresh,fresh_session,'bob',7,2)
+    role(fresh,fresh_session,'charlie',2,1)
+    assert call('profile',second)[0]['quotas']['custom']==50
+    assert call('profile',second)[0]['profileRank']['title']=='Fellow'
+    assert call('profile',third)[0]['rankAdmin']
+    role(third,third_session,'charlie',7,1,403)
+    role(second,bob_session,'charlie',4,1,403)
+    role(second,bob_session,'alice',7,0,403)
+    role(second,bob_session,'bob',7,3,403)
+    call('delete-account',fresh,dict(session=fresh_session,password=a['password'],confirmation='alice'),403)
+    # Elevated quota, then downgrade preserves existing records without allowing growth.
+    body=dict(session=bob_session,key='editor:versions',version=0,value=json.dumps([{}]*8+[None]*42))
+    call('save',second,body)
+    with server.closing(server.sqlite3.connect(server.DB)) as db, db:
+        db.execute("DELETE FROM rate_events WHERE bucket='role-password:alice'")
+    role(fresh,fresh_session,'bob',1,0)
+    assert call('profile',second)[0]['quotas']['custom']==5
+    assert len(json.loads(call('profile',second)[0]['records']['editor:versions']['value']))==50
+    call('save',second,dict(body,version=1,value=json.dumps([{}]*9+[None]*41)),409)
+    call('save',second,dict(body,version=1,value=json.dumps([{}]*7+[None]*43)))
+    # Administrator may assign community rank to ordinary members only.
+    role(fresh,fresh_session,'charlie',3,2)
+    role(third,third_session,'bob',4,1,403)
+    role(third,third_session,'bob',4,0)
+    assert call('profile',second)[0]['profileRank']['title']=='Senior'
+    assert call('profile',second)[0]['quotas']['custom']==20
+    assert not call('profile',second)[0]['rankAdmin']
+    with server.closing(server.sqlite3.connect(server.DB)) as db:
+        assert db.execute('SELECT COUNT(*) FROM profile_roles WHERE admin=3').fetchone()[0]==1
+        assert db.execute('SELECT COUNT(*) FROM role_audit').fetchone()[0]>=5
+    print('PASS: seven rank quotas, promotion/demotion preservation, separate admin roles, single owner, protected owner and audit')
     print('PASS: challenge, email verification, unique addresses, email change, rate limiting, quotas')
     print('PASS: authenticated unique and editable rank voting, independent accounts, validation, restricted tally and deletion')
     print('PASS: login, logout, isolation, origin, stale saves, persistence, profile settings, password rotation, session revocation and account deletion',flush=True)
